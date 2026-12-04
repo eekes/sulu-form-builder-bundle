@@ -54,6 +54,7 @@ final class AdminTranslationsTest extends TestCase
     {
         self::assertSame('{{ email }} sends to the visitor.', PlaceholderText::expand('%placeholder:email% sends to the visitor.'));
         self::assertSame("Render it with {{ eekes_form('key') }}.", PlaceholderText::expand("Render it with %placeholder:eekes_form('key')%."));
+        self::assertSame('{{ context.download_name }} of the embed.', PlaceholderText::expand('%placeholder:context.download_name% of the embed.'));
         self::assertSame("Gibt es mit {{ eekes_form('schlüssel') }} aus.", PlaceholderText::expand("Gibt es mit %placeholder:eekes_form('schlüssel')% aus."));
         self::assertSame('Costs 10%, %unknown% stays.', PlaceholderText::expand('Costs 10%, %unknown% stays.'));
     }

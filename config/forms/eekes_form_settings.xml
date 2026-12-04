@@ -57,6 +57,12 @@
                         <info_text>eekes_form_builder.success_message_info</info_text>
                     </meta>
                 </property>
+                <property name="trackingEvent" type="text_line" colspan="6" visibleCondition="afterSubmit != 'redirect'">
+                    <meta>
+                        <title>eekes_form_builder.tracking_event</title>
+                        <info_text>eekes_form_builder.tracking_event_info</info_text>
+                    </meta>
+                </property>
                 <property name="redirectPage" type="single_page_selection" colspan="6" visibleCondition="afterSubmit == 'redirect'">
                     <meta>
                         <title>eekes_form_builder.redirect_page</title>

@@ -151,6 +151,22 @@ class SubmissionOverlay extends React.Component<Props> {
                                 </tbody>
                             </table>
 
+                            {Array.isArray(submission.context) && submission.context.length > 0 &&
+                                <section className={styles.runSection}>
+                                    <h3>{translate('eekes_form_builder.embed_context')}</h3>
+                                    <table className={styles.values}>
+                                        <tbody>
+                                            {submission.context.map((item) => (
+                                                <tr key={item.key}>
+                                                    <th>{item.key}</th>
+                                                    <td><span className={styles.display}>{item.value}</span></td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </section>
+                            }
+
                             {Array.isArray(submission.deliveries) &&
                                 <section className={styles.runSection}>
                                     <h3>{translate('eekes_form_builder.emails')}</h3>

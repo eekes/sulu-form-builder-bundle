@@ -17,11 +17,18 @@ export type IntegrationSetting = {|
 |};
 
 export type IntegrationField = {|
+    hasMode: boolean,
     help: ?string,
     key: string,
     label: string,
     required: boolean,
     type: string,
+|};
+
+export type MappingMode = {|
+    help: ?string,
+    key: string,
+    label: string,
 |};
 
 export type IntegrationAction = {|
@@ -30,6 +37,7 @@ export type IntegrationAction = {|
     dynamicFields: boolean,
     fields: Array<IntegrationField>,
     key: string,
+    mappingModes: Array<MappingMode>,
     settings: Array<IntegrationSetting>,
     title: string,
 |};

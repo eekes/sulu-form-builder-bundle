@@ -50,6 +50,12 @@ final readonly class FlowValidator
             }
         }
 
+        foreach ($mapping as $target => $fieldMapping) {
+            if ($fieldMapping->mode !== null && $action->mappingMode($fieldMapping->mode) !== $fieldMapping->mode) {
+                $problems[] = \sprintf('The field "%s" has a mode the action does not know: "%s".', $target, $fieldMapping->mode);
+            }
+        }
+
         return $problems;
     }
 }

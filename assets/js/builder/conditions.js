@@ -7,6 +7,36 @@ import type {Condition, ConditionSet} from './types';
 
 export const OPERATORS = ['equals', 'not_equals', 'contains', 'not_contains', 'filled', 'empty'];
 
+/*
+ * Besides the answers, notifications and flows can test what only the server knows: the language
+ * of the submission and the context the page embedded the form with ("context.download_name").
+ */
+export const LOCALE_FIELD = 'locale';
+export const CONTEXT_PREFIX = 'context.';
+export const CONTEXT_CHOICE = '__context';
+
+export function isContextField(field: ?string): boolean {
+    return typeof field === 'string' && field.indexOf(CONTEXT_PREFIX) === 0;
+}
+
+export function contextKey(field: ?string): string {
+    return isContextField(field) && field ? field.substring(CONTEXT_PREFIX.length) : '';
+}
+
+/**
+ * The condition field for a context key as the editor types it: what a context key may hold.
+ */
+export function contextField(key: ?string): string {
+    return CONTEXT_PREFIX + (key || '').replace(/[^a-zA-Z0-9_]+/g, '_').substring(0, 64);
+}
+
+/**
+ * What the field select shows for a condition: a field key, the language, or "a context value".
+ */
+export function fieldChoice(field: ?string): ?string {
+    return isContextField(field) ? CONTEXT_CHOICE : (field || null);
+}
+
 export function isCondition(rule: mixed): boolean %checks {
     return !!rule && typeof rule === 'object' && typeof rule.field === 'string';
 }

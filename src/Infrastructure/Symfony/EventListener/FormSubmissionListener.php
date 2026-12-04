@@ -9,10 +9,12 @@ use Eekes\Sulu\FormBuilderBundle\Application\Event\StepCompletedEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Form\FlowData;
 use Eekes\Sulu\FormBuilderBundle\Application\Form\FormFlowFactory;
 use Eekes\Sulu\FormBuilderBundle\Application\Form\HandledFormRegistry;
+use Eekes\Sulu\FormBuilderBundle\Application\Rendering\SubmittedForms;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\RedirectUrlResolver;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\SubmissionContext;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\SubmissionProcessor;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\AfterSubmit;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\FormDefinition;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Form\Flow\ButtonFlowInterface;
@@ -32,6 +34,8 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  *
  * After the last step the visitor is always redirected (post/redirect/get), also for a success
  * message: refreshing the page then shows the message again instead of sending the form twice.
+ * The session remembers the submission (SubmittedForms), so what the message hands out - a file,
+ * a tracking event - depends on having sent the form, not on the query parameter.
  */
 final readonly class FormSubmissionListener
 {
@@ -43,6 +47,7 @@ final readonly class FormSubmissionListener
         private RedirectUrlResolver $redirectUrlResolver,
         private EventDispatcherInterface $eventDispatcher,
         private string $successParameter,
+        private ?SubmittedForms $submittedForms = null,
     ) {
     }
 
@@ -73,29 +78,47 @@ final readonly class FormSubmissionListener
 
     /**
      * Answers an invalid step with 422, which is what Turbo and most fetch-based form libraries
-     * expect before they render the response in place.
+     * expect before they render the response in place. A page with a success message depends on
+     * the visitor's session, so no shared cache may keep it.
      */
     public function onKernelResponse(ResponseEvent $event): void
     {
-        if ($event->isMainRequest() && $event->getResponse()->getStatusCode() === Response::HTTP_OK && $this->handledFormRegistry->hasInvalid()) {
-            $event->getResponse()->setStatusCode(Response::HTTP_UNPROCESSABLE_ENTITY);
+        if (!$event->isMainRequest()) {
+            return;
+        }
+
+        $response = $event->getResponse();
+
+        if ($response->getStatusCode() === Response::HTTP_OK && $this->handledFormRegistry->hasInvalid()) {
+            $response->setStatusCode(Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($this->submittedForms?->isPersonal() === true) {
+            $response->setPrivate();
+            $response->setMaxAge(0);
+            $response->headers->addCacheControlDirective('no-store');
+            $response->headers->removeCacheControlDirective('s-maxage');
+            // Sulu's own cache reads its lifetime from this header, whatever Cache-Control says.
+            $response->headers->remove('X-Reverse-Proxy-TTL');
         }
     }
 
     private function handle(FormDefinition $definition, Request $request): ?Response
     {
-        $flow = $this->formFlowFactory->createForRequest($definition, $request);
+        $embed = $this->formFlowFactory->submittedContext($definition, $request);
+        $instance = EmbedContext::instance($definition->key, $embed);
+        $flow = $this->formFlowFactory->createForRequest($definition, $request, $embed);
         $currentStep = $flow->getCursor()->getCurrentStep();
 
         $flow->handleRequest($request);
 
         if (!$flow->isSubmitted()) {
-            $this->handledFormRegistry->set($definition->key, $flow);
+            $this->handledFormRegistry->set($definition->key, $flow, $instance);
 
             return null;
         }
 
-        $context = SubmissionContext::fromRequest($request);
+        $context = SubmissionContext::fromRequest($request, $embed);
         $button = $flow->getClickedButton();
 
         // Moving on can also finish the flow: "next" on a step after which every remaining step
@@ -106,7 +129,11 @@ final readonly class FormSubmissionListener
             $data = $flow->getData();
             $result = $this->submissionProcessor->process($definition, \is_array($data) ? $data : [], $context);
 
-            return $result->response ?? new RedirectResponse($this->targetUrl($definition, $request));
+            if ($definition->afterSubmit === AfterSubmit::Message) {
+                $this->submittedForms?->remember($instance, $embed, $result->submission->isPersisted() ? $result->submission->id : null);
+            }
+
+            return $result->response ?? new RedirectResponse($this->targetUrl($definition, $request, $instance));
         }
 
         if ($flow->isValid() && $button instanceof ButtonFlowInterface && $button->isNextAction()) {
@@ -118,12 +145,12 @@ final readonly class FormSubmissionListener
             }
         }
 
-        $this->handledFormRegistry->set($definition->key, $stepForm);
+        $this->handledFormRegistry->set($definition->key, $stepForm, $instance);
 
         return null;
     }
 
-    private function targetUrl(FormDefinition $definition, Request $request): string
+    private function targetUrl(FormDefinition $definition, Request $request, string $instance): string
     {
         if ($definition->afterSubmit === AfterSubmit::Redirect) {
             $url = $this->redirectUrlResolver->resolve($definition);
@@ -134,9 +161,9 @@ final readonly class FormSubmissionListener
         }
 
         $query = $request->query->all();
-        $query[$this->successParameter] = $definition->key;
+        $query[$this->successParameter] = $instance;
 
-        return $request->getSchemeAndHttpHost().$request->getBaseUrl().$request->getPathInfo().'?'.http_build_query($query).'#'.FormFlowFactory::NAME_PREFIX.$definition->key;
+        return $request->getSchemeAndHttpHost().$request->getBaseUrl().$request->getPathInfo().'?'.http_build_query($query).'#'.FormFlowFactory::NAME_PREFIX.$instance;
     }
 
     /**

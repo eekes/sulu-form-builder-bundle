@@ -61,7 +61,7 @@ final readonly class NotificationSender
      */
     public function send(FormDefinition $definition, Submission $submission, SubmissionContext $context, string $trigger = NotificationDelivery::TRIGGER_SUBMISSION): int
     {
-        $values = $submission->toArray();
+        $values = $submission->conditionValues();
         $sent = 0;
 
         foreach ($this->notificationRepository->findByForm($definition->id) as $notification) {

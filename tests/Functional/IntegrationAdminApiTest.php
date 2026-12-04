@@ -81,8 +81,8 @@ final class IntegrationAdminApiTest extends FunctionalTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame([
-            ['key' => 'budget', 'label' => 'Budget', 'required' => false, 'type' => 'number', 'help' => 'In euro'],
-            ['key' => 'vat_number', 'label' => 'VAT number', 'required' => true, 'type' => 'text', 'help' => null],
+            ['key' => 'budget', 'label' => 'Budget', 'required' => false, 'type' => 'number', 'help' => 'In euro', 'hasMode' => true],
+            ['key' => 'vat_number', 'label' => 'VAT number', 'required' => true, 'type' => 'text', 'help' => null, 'hasMode' => true],
         ], $fields->at('fields'), 'A field the action already declares is left out.');
 
         self::assertSame([], $this->request('GET', '/admin/api/form-integrations/fake_crm/fields?action=create_lead&settings='.rawurlencode('{"pipeline":"partners"}'))->at('fields'));
@@ -151,6 +151,36 @@ final class IntegrationAdminApiTest extends FunctionalTestCase
         self::assertSame(['Lead to CRM'], $builder->at('integrationUsage.email'), 'The builder marks fields a flow reads.');
         self::assertSame(['Lead to CRM'], $builder->at('integrationUsage.message'), 'Fields in conditions count too.');
         self::assertSame(['email' => ['Lead to CRM']], $builder->at('requiredByIntegrations'), 'Only a field mapped to a required target makes a run fail when it is left empty.');
+    }
+
+    public function testAMappingKeepsTheModeTheEditorPickedAndTheCatalogOffersTheModes(): void
+    {
+        $form = self::createContactForm();
+        $catalog = $this->request('GET', '/admin/api/form-integrations?locale=en');
+        $crm = $catalog->find('_embedded.eekes_form_integrations', 'key', 'fake_crm')->get('actions.0');
+        self::assertSame(['overwrite', 'append'], $crm->column('mappingModes', 'key'));
+        self::assertSame('Keeps what the CRM has.', $crm->at('mappingModes.1.help'));
+        self::assertSame([false, true, true], $crm->column('fields', 'hasMode'), 'No mode for the e-mail address.');
+
+        $created = $this->request('POST', '/admin/api/form-flows?formId='.$form->id.'&locale=en', [
+            'name' => 'Lead',
+            'flow' => ['integration' => 'fake_crm', 'action' => 'create_lead', 'settings' => ['pipeline' => 'sales'], 'mapping' => [
+                'email' => ['source' => 'field', 'field' => 'email'],
+                'source' => ['source' => 'value', 'value' => 'website', 'mode' => 'append'],
+            ]],
+        ]);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame(['source' => 'value', 'value' => 'website', 'mode' => 'append'], $created->at('flow.mapping.source'));
+
+        $refused = $this->request('POST', '/admin/api/form-flows?formId='.$form->id.'&locale=en', [
+            'name' => 'Lead',
+            'flow' => ['integration' => 'fake_crm', 'action' => 'create_lead', 'settings' => ['pipeline' => 'sales'], 'mapping' => [
+                'email' => ['source' => 'field', 'field' => 'email'],
+                'source' => ['source' => 'value', 'value' => 'website', 'mode' => 'merge'],
+            ]],
+        ]);
+        self::assertResponseStatusCodeSame(400);
+        self::assertSame(['The field "source" has a mode the action does not know: "merge".'], $refused->at('problems'));
     }
 
     public function testADuplicatedFormKeepsItsFlows(): void

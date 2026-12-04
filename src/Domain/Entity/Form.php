@@ -81,6 +81,13 @@ class Form
     public bool $storeSubmissions = true;
 
     /**
+     * The name of the analytics event the success message fires (Plausible, Google Tag Manager);
+     * null for the configured default.
+     */
+    #[ORM\Column(length: 128, nullable: true)]
+    public ?string $trackingEvent = null;
+
+    /**
      * The keys of the spam checks this form uses; null until an editor chose, which means the
      * checks that are on by default (see AsSpamCheck::$enabledByDefault).
      *

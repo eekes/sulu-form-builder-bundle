@@ -11,10 +11,12 @@ use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamCheckRegistry;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamCheckRequest;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamVerdict;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamVerdicts;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\FormDefinition;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\StepDefinition;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Flow\AbstractFlowType;
 use Symfony\Component\Form\Flow\ButtonFlowInterface;
 use Symfony\Component\Form\Flow\FormFlowBuilderInterface;
@@ -72,6 +74,14 @@ final class FormBuilderFlowType extends AbstractFlowType
             );
         }
 
+        // Always there, also without a context: a token posted to a form that has no context (or
+        // one that no longer decodes) must not become an "extra fields" error.
+        $builder->add(EmbedContext::FIELD, HiddenType::class, [
+            'mapped' => false,
+            'data' => $options['embed_token'],
+            'priority' => -200,
+        ]);
+
         $builder->add('navigator', FormType::class, [
             'label' => false,
             'mapped' => false,
@@ -111,6 +121,7 @@ final class FormBuilderFlowType extends AbstractFlowType
         $current = $form->getCursor()->getCurrentStep();
 
         $view->vars['definition'] = $options['definition'];
+        $view->vars['embed_context'] = $options['embed_context'];
         // What the browser needs to evaluate a condition on a field of an earlier step.
         $view->vars['eekes_values'] = array_filter(
             FlowData::values(\is_array($data) ? $data : [], $current),
@@ -121,6 +132,10 @@ final class FormBuilderFlowType extends AbstractFlowType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->define('definition')->required()->allowedTypes(FormDefinition::class);
+        $resolver->define('embed_context')->default(null)->allowedTypes('null', EmbedContext::class)
+            ->info('What the page that embeds the form passed as its context.');
+        $resolver->define('embed_token')->default(null)->allowedTypes('null', 'string')
+            ->info('The encrypted context, rendered in a hidden field so it comes back with every step.');
         $resolver->setDefaults([
             'data_class' => null,
             'step_property_path' => '['.FlowData::STEP_KEY.']',
@@ -193,14 +208,16 @@ final class FormBuilderFlowType extends AbstractFlowType
             return false;
         }
 
-        $steps = $flow->getCursor()->getSteps();
-        $later = \array_slice($steps, (int) array_search($flow->getCursor()->getCurrentStep(), $steps, true) + 1);
+        $current = $flow->getCursor()->getCurrentStep();
         $data = $flow->getData();
+        $later = false;
 
-        foreach ($later as $step) {
-            if (\is_string($step) && !$flow->getConfig()->getStep($step)->isSkipped($data)) {
+        foreach ($flow->getConfig()->getSteps() as $name => $step) {
+            if ($later && !$step->isSkipped($data)) {
                 return false;
             }
+
+            $later = $later || $name === $current;
         }
 
         return true;

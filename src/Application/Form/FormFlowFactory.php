@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Eekes\Sulu\FormBuilderBundle\Application\Form;
 
+use Eekes\Sulu\FormBuilderBundle\Application\Embed\EmbedContextCodec;
 use Eekes\Sulu\FormBuilderBundle\Application\Form\Type\FormBuilderFlowType;
 use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadAwareDataStorage;
 use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\FormDefinition;
 use Symfony\Component\Form\Flow\DataStorage\DataStorageInterface;
 use Symfony\Component\Form\Flow\DataStorage\NullDataStorage;
@@ -32,6 +34,7 @@ final readonly class FormFlowFactory
         private RequestStack $requestStack,
         private UploadStorageInterface $uploadStorage,
         private bool $csrfProtection = false,
+        private ?EmbedContextCodec $embedContextCodec = null,
     ) {
     }
 
@@ -43,9 +46,9 @@ final readonly class FormFlowFactory
     /**
      * A flow on its first step, for rendering a form that was not submitted.
      */
-    public function createFresh(FormDefinition $definition): FormFlowInterface
+    public function createFresh(FormDefinition $definition, ?EmbedContext $context = null): FormFlowInterface
     {
-        return $this->create($definition, new NullDataStorage());
+        return $this->create($definition, new NullDataStorage(), $context);
     }
 
     /**
@@ -55,7 +58,7 @@ final readonly class FormFlowFactory
      * the first step again while the session still remembers a later one. Submitting that first
      * step starts over instead of being ignored as a stale reload.
      */
-    public function createForRequest(FormDefinition $definition, Request $request): FormFlowInterface
+    public function createForRequest(FormDefinition $definition, Request $request, ?EmbedContext $context = null): FormFlowInterface
     {
         $storage = new UploadAwareDataStorage(
             new SessionDataStorage(self::sessionKey($definition), $this->requestStack),
@@ -70,7 +73,23 @@ final readonly class FormFlowFactory
             $storage->clear();
         }
 
-        return $this->create($definition, $storage);
+        return $this->create($definition, $storage, $context);
+    }
+
+    /**
+     * The context a submission carries in its hidden field, when that field holds a token this
+     * application made for this form. Anything else - no field, a changed or foreign token - is
+     * no context at all.
+     */
+    public function submittedContext(FormDefinition $definition, Request $request): ?EmbedContext
+    {
+        $token = $request->request->all(self::name($definition))[EmbedContext::FIELD] ?? null;
+
+        if (!\is_string($token) || $token === '' || $this->embedContextCodec === null) {
+            return null;
+        }
+
+        return $this->embedContextCodec->decode($definition->key, $token);
     }
 
     public static function isSubmitted(FormDefinition $definition, Request $request): bool
@@ -78,12 +97,20 @@ final readonly class FormFlowFactory
         return $request->isMethod('POST') && ($request->request->has(self::name($definition)) || $request->files->has(self::name($definition)));
     }
 
-    private function create(FormDefinition $definition, DataStorageInterface $storage): FormFlowInterface
+    private function create(FormDefinition $definition, DataStorageInterface $storage, ?EmbedContext $context): FormFlowInterface
     {
+        $token = null;
+
+        if ($context !== null) {
+            $token = ($this->embedContextCodec ?? throw new \LogicException('A form with a context needs the EmbedContextCodec.'))->encode($definition->key, $context);
+        }
+
         $flow = $this->formFactory->createNamed(self::name($definition), FormBuilderFlowType::class, [], [
             'definition' => $definition,
             'data_storage' => $storage,
             'csrf_protection' => $this->csrfProtection,
+            'embed_context' => $context,
+            'embed_token' => $token,
         ]);
 
         if (!$flow instanceof FormFlowInterface) {

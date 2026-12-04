@@ -1,5 +1,19 @@
 // @flow
-import {addRule, emptyCondition, fieldsOf, isSetMet, normalizeSet, removeRule, setMatch, updateRule} from '../builder/conditions';
+import {
+    CONTEXT_CHOICE,
+    addRule,
+    contextField,
+    contextKey,
+    emptyCondition,
+    fieldChoice,
+    fieldsOf,
+    isContextField,
+    isSetMet,
+    normalizeSet,
+    removeRule,
+    setMatch,
+    updateRule,
+} from '../builder/conditions';
 
 const {isSetMet: websiteIsSetMet} = require('../../../public/js/form-builder.js');
 
@@ -44,4 +58,22 @@ test('Rules are added, changed and removed without touching the original', () =>
 test('A set without rules or with junk is normalized', () => {
     expect(normalizeSet(null)).toBeNull();
     expect(normalizeSet({match: 'weird', rules: [{field: 'a', operator: 'filled'}, 'junk']})).toEqual({match: 'all', rules: [{field: 'a', operator: 'filled'}]});
+});
+
+describe('a condition on the context of the embed', () => {
+    test('is recognised by its prefix and shown as "a context value"', () => {
+        expect(isContextField('context.download_name')).toBe(true);
+        expect(isContextField('locale')).toBe(false);
+        expect(isContextField(null)).toBe(false);
+        expect(fieldChoice('context.download_name')).toBe(CONTEXT_CHOICE);
+        expect(fieldChoice('locale')).toBe('locale');
+        expect(fieldChoice('')).toBeNull();
+    });
+
+    test('keeps the key the editor typed, as a context key may hold it', () => {
+        expect(contextKey('context.download_name')).toBe('download_name');
+        expect(contextKey('email')).toBe('');
+        expect(contextField('download name!')).toBe('context.download_name_');
+        expect(contextField('')).toBe('context.');
+    });
 });

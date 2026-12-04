@@ -2,7 +2,7 @@
 /*
  * The mapping of a flow as plain values: {targetKey: {source: 'field', field} | {source: 'value', value}}.
  */
-export type Mapping = {[string]: {field?: string, source: 'field' | 'value', value?: string}};
+export type Mapping = {[string]: {field?: string, mode?: string, source: 'field' | 'value', value?: string}};
 
 export const NOT_MAPPED = '__none';
 export const FIXED_VALUE = '__value';
@@ -20,22 +20,65 @@ export function sourceOf(mapping: Mapping, target: string): string {
     return entry.source === 'field' && entry.field ? entry.field : FIXED_VALUE;
 }
 
+/**
+ * Keeps the mode the editor picked when the source of a target changes.
+ */
+function withMode(entry: {field?: string, mode?: string, source: 'field' | 'value', value?: string}, previous: ?{mode?: string}) {
+    return previous && previous.mode ? {...entry, mode: previous.mode} : entry;
+}
+
 export function setSource(mapping: Mapping, target: string, source: string): Mapping {
     const next = {...mapping};
 
     if (source === NOT_MAPPED) {
         delete next[target];
     } else if (source === FIXED_VALUE) {
-        next[target] = {source: 'value', value: mapping[target] && mapping[target].source === 'value' ? mapping[target].value || '' : ''};
+        next[target] = withMode({source: 'value', value: mapping[target] && mapping[target].source === 'value' ? mapping[target].value || '' : ''}, mapping[target]);
     } else {
-        next[target] = {source: 'field', field: source};
+        next[target] = withMode({source: 'field', field: source}, mapping[target]);
     }
 
     return next;
 }
 
 export function setFixedValue(mapping: Mapping, target: string, value: string): Mapping {
-    return {...mapping, [target]: {source: 'value', value}};
+    return {...mapping, [target]: withMode({source: 'value', value}, mapping[target])};
+}
+
+/**
+ * The mode of a mapped target: the one picked, or the default (the first the action offers).
+ */
+export function modeOf(mapping: Mapping, target: string, modes: Array<{key: string}>): ?string {
+    const entry = mapping[target];
+    const keys = modes.map((mode) => mode.key);
+
+    if (entry && entry.mode && keys.includes(entry.mode)) {
+        return entry.mode;
+    }
+
+    return keys.length > 0 ? keys[0] : null;
+}
+
+/**
+ * Sets the mode of a mapped target; the default is not stored, so a flow stays as it was until
+ * an editor picks something else.
+ */
+export function setMode(mapping: Mapping, target: string, mode: string, modes: Array<{key: string}>): Mapping {
+    const entry = mapping[target];
+
+    if (!entry) {
+        return mapping;
+    }
+
+    const next = {...entry};
+
+    if (modes.length > 0 && modes[0].key === mode) {
+        delete next.mode;
+    } else {
+        next.mode = mode;
+    }
+
+    return {...mapping, [target]: next};
 }
 
 export function removeTarget(mapping: Mapping, target: string): Mapping {

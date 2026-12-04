@@ -4,13 +4,31 @@ import {observer} from 'mobx-react';
 import {Button, Icon, Input, SingleSelect} from 'sulu-admin-bundle/components';
 import {translate} from 'sulu-admin-bundle/utils';
 import stripTags from '../utils/stripTags';
-import {OPERATORS, addRule, emptyCondition, isCondition, removeRule, setMatch, updateRule} from './conditions';
+import {
+    CONTEXT_CHOICE,
+    CONTEXT_PREFIX,
+    LOCALE_FIELD,
+    OPERATORS,
+    addRule,
+    contextField,
+    contextKey,
+    emptyCondition,
+    fieldChoice,
+    isCondition,
+    isContextField,
+    removeRule,
+    setMatch,
+    updateRule,
+} from './conditions';
 import {needsValue} from './model';
 import styles from './formBuilder.scss';
 import type {Condition, ConditionSet, Field} from './types';
 
 type Props = {|
     candidates: Array<Field>,
+    // Also offer the language of the submission and the context of the embed: only the server
+    // knows them, so only for notifications and flows.
+    contextual?: boolean,
     emptyText: string,
     info?: string,
     onChange: (set: ?ConditionSet) => void,
@@ -24,9 +42,9 @@ type Props = {|
 @observer
 class ConditionSetEditor extends React.Component<Props> {
     get firstField(): string {
-        const {candidates} = this.props;
+        const {candidates, contextual} = this.props;
 
-        return candidates.length > 0 ? candidates[0].key : '';
+        return candidates.length > 0 ? candidates[0].key : (contextual ? LOCALE_FIELD : '');
     }
 
     handleAddRule = () => {
@@ -38,20 +56,21 @@ class ConditionSetEditor extends React.Component<Props> {
     };
 
     render() {
-        const {candidates, emptyText, info, onChange, value} = this.props;
+        const {candidates, contextual = false, emptyText, info, onChange, value} = this.props;
+        const disabled = candidates.length === 0 && !contextual;
 
         return (
             <div className={styles.conditionEditor}>
                 {info && <p className={styles.info}>{info}</p>}
                 {value
-                    ? <RuleList candidates={candidates} nested={false} onChange={onChange} set={value} />
+                    ? <RuleList candidates={candidates} contextual={contextual} nested={false} onChange={onChange} set={value} />
                     : <p className={styles.always}>{emptyText}</p>
                 }
                 <div className={styles.conditionActions}>
-                    <Button disabled={candidates.length === 0} icon="su-plus" onClick={this.handleAddRule} skin="link">
+                    <Button disabled={disabled} icon="su-plus" onClick={this.handleAddRule} skin="link">
                         {translate('eekes_form_builder.add_rule')}
                     </Button>
-                    <Button disabled={candidates.length === 0} icon="su-plus" onClick={this.handleAddGroup} skin="link">
+                    <Button disabled={disabled} icon="su-plus" onClick={this.handleAddGroup} skin="link">
                         {translate('eekes_form_builder.add_group')}
                     </Button>
                 </div>
@@ -62,12 +81,13 @@ class ConditionSetEditor extends React.Component<Props> {
 
 type RuleListProps = {|
     candidates: Array<Field>,
+    contextual: boolean,
     nested: boolean,
     onChange: (set: ?ConditionSet) => void,
     set: ConditionSet,
 |};
 
-const RuleList = observer(({candidates, nested, onChange, set}: RuleListProps) => (
+const RuleList = observer(({candidates, contextual, nested, onChange, set}: RuleListProps) => (
     <div className={nested ? styles.conditionGroup : undefined}>
         <div className={styles.conditionMatch}>
             <span>{translate('eekes_form_builder.match_prefix')}</span>
@@ -84,6 +104,7 @@ const RuleList = observer(({candidates, nested, onChange, set}: RuleListProps) =
             ? (
                 <RuleRow
                     candidates={candidates}
+                    contextual={contextual}
                     // $FlowFixMe: checked by isCondition
                     condition={rule}
                     key={index}
@@ -94,6 +115,7 @@ const RuleList = observer(({candidates, nested, onChange, set}: RuleListProps) =
             : (
                 <RuleList
                     candidates={candidates}
+                    contextual={contextual}
                     key={index}
                     nested={true}
                     // $FlowFixMe: a nested set
@@ -106,7 +128,7 @@ const RuleList = observer(({candidates, nested, onChange, set}: RuleListProps) =
         {nested &&
             <Button
                 icon="su-plus"
-                onClick={() => onChange(addRule(set, emptyCondition(candidates.length > 0 ? candidates[0].key : '')))}
+                onClick={() => onChange(addRule(set, emptyCondition(candidates.length > 0 ? candidates[0].key : (contextual ? LOCALE_FIELD : ''))))}
                 skin="link"
             >
                 {translate('eekes_form_builder.add_rule')}
@@ -117,12 +139,13 @@ const RuleList = observer(({candidates, nested, onChange, set}: RuleListProps) =
 
 type RuleRowProps = {|
     candidates: Array<Field>,
+    contextual: boolean,
     condition: Condition,
     onChange: (condition: Condition) => void,
     onRemove: () => void,
 |};
 
-const RuleRow = observer(({candidates, condition, onChange, onRemove}: RuleRowProps) => {
+const RuleRow = observer(({candidates, condition, contextual, onChange, onRemove}: RuleRowProps) => {
     const field = candidates.find((candidate) => candidate.key === condition.field);
     const choices = field && Array.isArray(field.options.choices)
         ? field.options.choices
@@ -132,13 +155,27 @@ const RuleRow = observer(({candidates, condition, onChange, onRemove}: RuleRowPr
 
     return (
         <div className={styles.conditionRow}>
-            <SingleSelect onChange={(key) => onChange({...condition, field: key})} value={condition.field || undefined}>
-                {candidates.map((candidate) => (
-                    <SingleSelect.Option key={candidate.key} value={candidate.key}>
-                        {stripTags(candidate.label) || candidate.key}
-                    </SingleSelect.Option>
-                ))}
-            </SingleSelect>
+            <div className={styles.conditionField}>
+                <SingleSelect
+                    onChange={(key) => onChange({...condition, field: key === CONTEXT_CHOICE ? CONTEXT_PREFIX : key})}
+                    value={fieldChoice(condition.field) || undefined}
+                >
+                    {candidates.map((candidate) => (
+                        <SingleSelect.Option key={candidate.key} value={candidate.key}>
+                            {stripTags(candidate.label) || candidate.key}
+                        </SingleSelect.Option>
+                    ))}
+                    {contextual && <SingleSelect.Option value={LOCALE_FIELD}>{translate('eekes_form_builder.condition_locale')}</SingleSelect.Option>}
+                    {contextual && <SingleSelect.Option value={CONTEXT_CHOICE}>{translate('eekes_form_builder.condition_context')}</SingleSelect.Option>}
+                </SingleSelect>
+                {isContextField(condition.field) &&
+                    <Input
+                        onChange={(key) => onChange({...condition, field: contextField(key)})}
+                        placeholder={translate('eekes_form_builder.condition_context_key')}
+                        value={contextKey(condition.field)}
+                    />
+                }
+            </div>
             <SingleSelect onChange={(operator) => onChange({...condition, operator})} value={condition.operator}>
                 {OPERATORS.map((operator) => (
                     <SingleSelect.Option key={operator} value={operator}>

@@ -97,6 +97,24 @@ class Flow
     }
 
     /**
+     * The mode the editor picked per target, for the targets that have one.
+     *
+     * @return array<string, string>
+     */
+    public function modes(): array
+    {
+        $modes = [];
+
+        foreach ($this->mapping() as $target => $mapping) {
+            if ($mapping->mode !== null) {
+                $modes[$target] = $mapping->mode;
+            }
+        }
+
+        return $modes;
+    }
+
+    /**
      * @param array<string, FieldMapping> $mapping
      */
     public function setMapping(array $mapping): void

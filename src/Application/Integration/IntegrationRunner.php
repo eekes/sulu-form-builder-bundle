@@ -65,7 +65,7 @@ final readonly class IntegrationRunner
      */
     public function start(FormDefinition $definition, Submission $submission, string $trigger = IntegrationRunAttempt::TRIGGER_SUBMISSION): array
     {
-        $values = $submission->toArray();
+        $values = $submission->conditionValues();
         $runs = [];
 
         foreach ($this->flowRepository->findByForm($definition->id) as $flow) {
@@ -225,7 +225,7 @@ final readonly class IntegrationRunner
 
         try {
             return $this->integrationRegistry->get($run->integration)->execute(
-                new IntegrationRequest($run->action, $run->values, $run->settings, $run->submission, $run->flowName),
+                new IntegrationRequest($run->action, $run->values, $run->settings, $run->submission, $run->flowName, $run->modes ?? []),
             );
         } catch (IntegrationException $exception) {
             return IntegrationResult::failure($exception->getMessage(), $exception->request, $exception->response, $exception->retryable);

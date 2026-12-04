@@ -32,6 +32,7 @@ final readonly class FormDefinition
         public ?string $previousLabel = null,
         public bool $storeSubmissions = true,
         public array $spamChecks = [],
+        public ?string $trackingEvent = null,
     ) {
         if ($steps === []) {
             throw new \InvalidArgumentException(\sprintf('The form "%s" has no steps.', $key));

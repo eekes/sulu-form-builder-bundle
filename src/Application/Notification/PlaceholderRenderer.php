@@ -11,7 +11,9 @@ use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
  *
  * Deliberately not Twig: editors write these texts in the admin, and running their input as a
  * template would hand everybody with access to a form a way to execute code. Besides the field
- * keys, {{ form_title }}, {{ url }} and {{ date }} are known. Anything unknown becomes empty.
+ * keys, {{ form_title }}, {{ url }}, {{ date }}, {{ locale }} and {{ context.<key> }} (what the
+ * page that embedded the form passed) are known. An answer wins over a name that is not a field
+ * when a field has that key, e.g. a field "locale". Anything unknown becomes empty.
  */
 final class PlaceholderRenderer
 {
@@ -26,6 +28,49 @@ final class PlaceholderRenderer
 
             return $html ? nl2br(htmlspecialchars($value, \ENT_QUOTES)) : $value;
         }, $text);
+    }
+
+    /**
+     * One text per value of a placeholder that holds several, for where each value has to stand
+     * on its own (a tag per chosen option): "topic: {{ topics }}" with two topics ticked gives
+     * "topic: sales" and "topic: support". A field with several answers gives their values - the
+     * same in every language - instead of the labels; every other placeholder renders as usual.
+     * Two such placeholders in one text give every combination.
+     *
+     * @return list<string>
+     */
+    public function renderEach(string $text, Submission $submission): array
+    {
+        $replacements = $this->replacements($submission);
+        $lists = [];
+
+        foreach ($this->placeholders($text) as $placeholder) {
+            $value = $submission->get($placeholder)?->value;
+
+            if (\is_array($value) && array_is_list($value) && array_filter($value, 'is_scalar') === $value) {
+                $lists[$placeholder] = array_values(array_filter(array_map(static fn (mixed $item): string => trim((string) $item), $value), static fn (string $item): bool => $item !== ''));
+            }
+        }
+
+        $combinations = [[]];
+
+        foreach ($lists as $placeholder => $values) {
+            $next = [];
+
+            foreach ($combinations as $combination) {
+                foreach ($values as $value) {
+                    $next[] = [...$combination, $placeholder => $value];
+                }
+            }
+
+            $combinations = $next;
+        }
+
+        return array_map(static fn (array $combination): string => (string) preg_replace_callback(
+            self::PATTERN,
+            static fn (array $match): string => $combination[$match[1]] ?? $replacements[$match[1]] ?? '',
+            $text,
+        ), $combinations);
     }
 
     /**
@@ -66,7 +111,16 @@ final class PlaceholderRenderer
             'form_title' => $submission->form->title,
             'url' => $submission->url ?? '',
             'date' => $submission->createdAt->format('Y-m-d H:i'),
+            'locale' => $submission->locale,
         ];
+
+        foreach ($submission->context() as $key => $value) {
+            $replacements['context.'.$key] = match (true) {
+                $value === true => '1',
+                $value === false, $value === null => '',
+                default => (string) $value,
+            };
+        }
 
         foreach ($submission->values() as $value) {
             $replacements[$value->key] = $value->display;

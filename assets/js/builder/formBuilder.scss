@@ -516,3 +516,11 @@ $radius: 3px;
     display: flex;
     gap: 15px;
 }
+
+/* A context value: the select, then the key the editor types. */
+.condition-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}

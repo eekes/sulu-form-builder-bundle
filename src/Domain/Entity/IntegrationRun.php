@@ -69,6 +69,15 @@ class IntegrationRun
     public array $settings = [];
 
     /**
+     * How each value is written (see MappingMode), by target field key; null when no mapping of
+     * the flow has a mode.
+     *
+     * @var null|array<string, string>
+     */
+    #[ORM\Column(name: 'mapping_modes', type: Types::JSON, nullable: true)]
+    public ?array $modes = null;
+
+    /**
      * What was sent to the remote service, as the integration reported it.
      */
     #[ORM\Column(name: 'request_data', type: Types::JSON, nullable: true)]
@@ -115,6 +124,7 @@ class IntegrationRun
         $this->integration = $flow->integration;
         $this->action = $flow->action;
         $this->settings = $flow->settings;
+        $this->modes = $flow->modes() === [] ? null : $flow->modes();
         $this->values = $values;
         $this->createdAt = new \DateTimeImmutable();
         $this->attemptLog = new ArrayCollection();

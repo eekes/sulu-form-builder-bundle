@@ -20,6 +20,8 @@ eekes_sulu_form_builder:
             footer: 'Main Street 1, Ghent'
         templates:
             letter: { label: 'Letter', template: 'email/letter.html.twig' }
+    tracking:
+        plausible: true
     integrations:
         enabled: ['webhook', 'fake_crm', 'not_installed']
         webhook:
@@ -49,6 +51,11 @@ services:
     Eekes\Sulu\FormBuilderBundle\Tests\Application\Spam\:
         resource: '../Spam/'
         public: true
+
+    # The file a form unlocks, without Sulu's media storage.
+    Eekes\Sulu\FormBuilderBundle\Tests\Application\Media\FakeUnlockedFileResolver: ~
+    Eekes\Sulu\FormBuilderBundle\Application\Rendering\UnlockedFileResolverInterface:
+        alias: Eekes\Sulu\FormBuilderBundle\Tests\Application\Media\FakeUnlockedFileResolver
 
     eekes_test.http_client:
         class: Eekes\Sulu\FormBuilderBundle\Tests\Double\RecordingHttpClient

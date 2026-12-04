@@ -46,6 +46,7 @@ class ConditionsField extends React.Component<FieldTypeProps<?Object>> {
         return (
             <ConditionSetEditor
                 candidates={this.candidates}
+                contextual={true}
                 emptyText={typeof emptyText === 'string' ? translate(emptyText) : translate('eekes_form_builder.always')}
                 onChange={this.handleChange}
                 value={normalizeSet(toJS(value))}

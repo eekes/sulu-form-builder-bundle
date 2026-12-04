@@ -60,6 +60,38 @@ final class PlaceholderRendererTest extends TestCase
         );
     }
 
+    public function testTheLocaleAndTheContextOfTheEmbedAreKnown(): void
+    {
+        $submission = $this->submission();
+        $submission->setContext(['download_name' => 'Checklist <PDF>', 'gated' => true, 'closed' => false, 'year' => 2026]);
+
+        self::assertSame('en: Checklist <PDF>, 1, , 2026, ', (new PlaceholderRenderer())->render('{{ locale }}: {{ context.download_name }}, {{ context.gated }}, {{ context.closed }}, {{ context.year }}, {{ context.unknown }}', $submission, false));
+        self::assertSame('Checklist &lt;PDF&gt;', (new PlaceholderRenderer())->render('{{ context.download_name }}', $submission, true), 'Escaped like every value in HTML.');
+    }
+
+    public function testAFieldNamedLikeAKnownPlaceholderWins(): void
+    {
+        $submission = new Submission(new Form('contact', 'Contact'), 'nl', [new SubmittedValue('locale', 'Language', 'text', 'French', 'French')]);
+
+        self::assertSame('French', (new PlaceholderRenderer())->render('{{ locale }}', $submission, false));
+    }
+
+    public function testEachValueOfAFieldWithSeveralAnswersGetsItsOwnText(): void
+    {
+        $submission = new Submission(new Form('contact', 'Contact'), 'nl', [
+            new SubmittedValue('topics', 'Topics', 'choice', ['sales', 'support', ''], 'Sales, Support'),
+            new SubmittedValue('sizes', 'Sizes', 'choice', ['s', 'm'], 'S, M'),
+            new SubmittedValue('none', 'None', 'choice', [], ''),
+            new SubmittedValue('name', 'Name', 'text', 'Jane', 'Jane'),
+        ]);
+        $renderer = new PlaceholderRenderer();
+
+        self::assertSame(['topic: sales', 'topic: support'], $renderer->renderEach('topic: {{ topics }}', $submission), 'The values, the same in every language.');
+        self::assertSame(['Jane (nl)'], $renderer->renderEach('{{ name }} ({{ locale }})', $submission));
+        self::assertSame(['sales-s', 'sales-m', 'support-s', 'support-m'], $renderer->renderEach('{{ topics }}-{{ sizes }}', $submission));
+        self::assertSame([], $renderer->renderEach('x {{ none }}', $submission), 'Nothing chosen: no text at all.');
+    }
+
     private function submission(): Submission
     {
         return new Submission(new Form('contact', 'Contact'), 'en', [

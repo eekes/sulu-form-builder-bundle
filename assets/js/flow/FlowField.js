@@ -9,7 +9,20 @@ import stripTags from '../utils/stripTags';
 import loadFormFields from '../utils/formFields';
 import integrationStore from './integrationStore';
 import {INTEGRATIONS_VIEW} from '../integrations/IntegrationConnections';
-import {FIXED_VALUE, NOT_MAPPED, customTargets, missingRequired, removeTarget, setFixedValue, setSource, sourceOf, toTargetKey, withDynamicFields} from './mapping';
+import {
+    FIXED_VALUE,
+    NOT_MAPPED,
+    customTargets,
+    missingRequired,
+    modeOf,
+    removeTarget,
+    setFixedValue,
+    setMode,
+    setSource,
+    sourceOf,
+    toTargetKey,
+    withDynamicFields,
+} from './mapping';
 import styles from './flow.scss';
 import type {FieldTypeProps} from 'sulu-admin-bundle/containers/Form/types';
 import type {Field} from '../builder/types';
@@ -211,6 +224,13 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
         this.change({...value, mapping: setFixedValue(value.mapping, target, fixedValue || '')});
     };
 
+    handleModeChange = (target: string, mode: string) => {
+        const value = this.value;
+        const flowAction = this.action;
+
+        this.change({...value, mapping: setMode(value.mapping, target, mode, flowAction ? flowAction.mappingModes : [])});
+    };
+
     handleRemoveTarget = (target: string) => {
         const value = this.value;
 
@@ -274,10 +294,14 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
         );
     }
 
-    renderMappingRow(target: string, label: string, required: boolean, help: ?string, removable: boolean) {
+    renderMappingRow(target: string, label: string, required: boolean, help: ?string, removable: boolean, hasMode: boolean = true) {
         const {mapping} = this.value;
         const source = sourceOf(mapping, target);
         const entry = mapping[target];
+        const flowAction = this.action;
+        const modes = flowAction && hasMode ? flowAction.mappingModes : [];
+        const mode = modeOf(mapping, target, modes);
+        const modeHelp = modes.find((item) => item.key === mode && item.help);
 
         return (
             <tr className={required && source === NOT_MAPPED ? styles.missing : undefined} key={target}>
@@ -302,6 +326,16 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
                             placeholder={translate('eekes_form_builder.fixed_value_info', {placeholder: '{{ email }}'})}
                             value={entry && entry.value ? entry.value : ''}
                         />
+                    }
+                    {source !== NOT_MAPPED && modes.length > 1 &&
+                        <div className={styles.mode}>
+                            <SingleSelect onChange={(choice) => this.handleModeChange(target, choice)} value={mode || undefined}>
+                                {modes.map((item) => (
+                                    <SingleSelect.Option key={item.key} value={item.key}>{item.label}</SingleSelect.Option>
+                                ))}
+                            </SingleSelect>
+                            {modeHelp && <span className={styles.help}>{modeHelp.help}</span>}
+                        </div>
                     }
                 </td>
                 <td className={styles.removeCell}>
@@ -394,7 +428,7 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
                         <p className={styles.help}>{translate('eekes_form_builder.mapping_info')}</p>
                         <table className={styles.mapping}>
                             <tbody>
-                                {targets.map((target) => this.renderMappingRow(target.key, target.label, target.required, target.help, false))}
+                                {targets.map((target) => this.renderMappingRow(target.key, target.label, target.required, target.help, false, target.hasMode !== false))}
                                 {customTargets(value.mapping, targets.map((target) => target.key)).map((target) => this.renderMappingRow(target, target, false, null, true))}
                             </tbody>
                         </table>

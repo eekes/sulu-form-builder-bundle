@@ -39,7 +39,8 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$webspaceManager', service('sulu_core.webspace.webspace_manager'))
         ->arg('$navigationPosition', param('eekes_sulu_form_builder.admin.navigation_position'))
         ->arg('$activityViewBuilderFactory', service('sulu_activity.activity_list_view_builder_factory')->nullOnInvalid())
-        ->tag('sulu.admin')
+        // The priority on the tag: Symfony 8.1 deprecates reading it from the static getPriority().
+        ->tag('sulu.admin', ['priority' => FormAdmin::getPriority()])
         ->tag('sulu.context', ['context' => 'admin']);
 
     $services->set(FormAdminMapper::class);

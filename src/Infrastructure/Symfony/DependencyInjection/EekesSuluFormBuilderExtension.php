@@ -41,7 +41,7 @@ final class EekesSuluFormBuilderExtension extends Extension implements PrependEx
     {
         $config = $this->processConfiguration(new Configuration(), $configs);
 
-        foreach (self::flatten($config, '', ['integrations.webhook.endpoints', 'integrations.retry.integrations', 'notifications.templates', 'notifications.branding']) as $name => $value) {
+        foreach (self::flatten($config, '', ['integrations.webhook.endpoints', 'integrations.retry.integrations', 'notifications.templates', 'notifications.branding', 'tracking']) as $name => $value) {
             $container->setParameter(Configuration::ROOT_NODE.'.'.$name, $value);
         }
 
@@ -91,6 +91,10 @@ final class EekesSuluFormBuilderExtension extends Extension implements PrependEx
 
         if (self::hasBundle($container, 'TwigComponentBundle')) {
             $loader->load('services_twig_component.php');
+        }
+
+        if (self::hasBundle($container, 'SuluMediaBundle')) {
+            $loader->load('services_sulu_media.php');
         }
     }
 

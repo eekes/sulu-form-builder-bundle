@@ -123,6 +123,41 @@ class SubmissionRepository extends ServiceEntityRepository
         return \is_int($deleted) ? $deleted : 0;
     }
 
+    /**
+     * The context keys the latest submissions of a form were embedded with: the extra columns of
+     * its list ("which download scores best").
+     *
+     * @return list<string>
+     */
+    public function contextKeys(int $formId, int $latest = 500): array
+    {
+        $rows = $this->createQueryBuilder('submission')
+            ->select('submission.context AS context')
+            ->where('IDENTITY(submission.form) = :formId')
+            ->andWhere('submission.context IS NOT NULL')
+            ->setParameter('formId', $formId)
+            ->orderBy('submission.id', 'DESC')
+            ->setMaxResults($latest)
+            ->getQuery()
+            ->getArrayResult();
+        $keys = [];
+
+        foreach ($rows as $row) {
+            $context = \is_array($row) ? ($row['context'] ?? null) : null;
+
+            foreach (\is_array($context) ? array_keys($context) : [] as $key) {
+                if (\is_string($key)) {
+                    $keys[$key] = true;
+                }
+            }
+        }
+
+        $keys = array_keys($keys);
+        sort($keys);
+
+        return $keys;
+    }
+
     private function pageQuery(int $formId, ?string $search, bool $spam = false): QueryBuilder
     {
         $queryBuilder = $this->createQueryBuilder('submission')

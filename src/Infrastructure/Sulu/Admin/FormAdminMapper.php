@@ -57,6 +57,7 @@ final readonly class FormAdminMapper
             'redirectPage' => $form->redirectPageUuid,
             'redirectUrl' => $form->redirectUrl,
             'storeSubmissions' => $form->storeSubmissions,
+            'trackingEvent' => $form->trackingEvent,
             'builder' => $this->builderToArray($form->structure(), $locale),
             'integrationUsage' => (object) $this->integrationUsage($form),
             'requiredByIntegrations' => (object) $this->requiredByIntegrations($form),
@@ -104,6 +105,11 @@ final readonly class FormAdminMapper
 
         if (\array_key_exists('redirectUrl', $data)) {
             $form->redirectUrl = self::nullableString($data['redirectUrl']);
+        }
+
+        if (\array_key_exists('trackingEvent', $data)) {
+            $event = self::nullableString($data['trackingEvent']);
+            $form->trackingEvent = $event === null ? null : mb_substr($event, 0, 128);
         }
 
         if (\array_key_exists('storeSubmissions', $data)) {

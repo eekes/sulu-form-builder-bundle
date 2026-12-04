@@ -8,6 +8,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Command\PruneSpamCommand;
 use Eekes\Sulu\FormBuilderBundle\Application\Condition\ConditionEvaluator;
 use Eekes\Sulu\FormBuilderBundle\Application\Definition\FormDefinitionFactory;
 use Eekes\Sulu\FormBuilderBundle\Application\Definition\FormDefinitionProvider;
+use Eekes\Sulu\FormBuilderBundle\Application\Embed\EmbedContextCodec;
 use Eekes\Sulu\FormBuilderBundle\Application\FieldType\FieldTypeRegistry;
 use Eekes\Sulu\FormBuilderBundle\Application\FieldType\Type\CheckboxFieldType;
 use Eekes\Sulu\FormBuilderBundle\Application\FieldType\Type\ChoiceFieldType;
@@ -49,6 +50,8 @@ use Eekes\Sulu\FormBuilderBundle\Application\Notification\NotificationTemplates;
 use Eekes\Sulu\FormBuilderBundle\Application\Notification\PlaceholderRenderer;
 use Eekes\Sulu\FormBuilderBundle\Application\Notification\SampleSubmission;
 use Eekes\Sulu\FormBuilderBundle\Application\Rendering\FormRenderer;
+use Eekes\Sulu\FormBuilderBundle\Application\Rendering\SubmittedForms;
+use Eekes\Sulu\FormBuilderBundle\Application\Rendering\UnlockedFileResolverInterface;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\Honeypot\HoneypotSpamCheck;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\Honeypot\HoneypotType;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamCheckRegistry;
@@ -141,8 +144,11 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$directory', param($prefix.'upload_directory'));
     $services->alias(UploadStorageInterface::class, FilesystemUploadStorage::class);
 
+    $services->set(EmbedContextCodec::class)
+        ->arg('$secret', param('kernel.secret'));
     $services->set(FormFlowFactory::class)
-        ->arg('$csrfProtection', param($prefix.'csrf_protection'));
+        ->arg('$csrfProtection', param($prefix.'csrf_protection'))
+        ->arg('$embedContextCodec', service(EmbedContextCodec::class));
     $services->set(HandledFormRegistry::class)->tag('kernel.reset', ['method' => 'reset']);
     $services->set(FieldKeyRenamer::class);
 
@@ -216,6 +222,7 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(FormSubmissionListener::class)
         ->arg('$successParameter', param($prefix.'success_parameter'))
+        ->arg('$submittedForms', service(SubmittedForms::class))
         // After the router (32) and the locale listener (16), so the locale of the page is known.
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 0])
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
@@ -228,6 +235,10 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$successParameter', param($prefix.'success_parameter'))
         ->arg('$includeScript', param($prefix.'rendering.include_script'))
         ->arg('$turboFrame', param($prefix.'rendering.turbo_frame'))
+        ->arg('$submittedForms', service(SubmittedForms::class))
+        ->arg('$unlockedFileResolver', service(UnlockedFileResolverInterface::class)->nullOnInvalid())
+        ->arg('$tracking', param($prefix.'tracking'))
         ->tag('twig.runtime');
+    $services->set(SubmittedForms::class)->tag('kernel.reset', ['method' => 'reset']);
     $services->set(FormBuilderExtension::class);
 };

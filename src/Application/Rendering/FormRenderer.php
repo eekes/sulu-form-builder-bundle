@@ -8,6 +8,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Definition\FormDefinitionProvider;
 use Eekes\Sulu\FormBuilderBundle\Application\Form\FormFlowFactory;
 use Eekes\Sulu\FormBuilderBundle\Application\Form\HandledFormRegistry;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\AfterSubmit;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\FormDefinition;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Environment;
@@ -16,11 +17,17 @@ use Twig\Environment;
  * Renders a form where a template asks for it: the success message right after it was sent, the
  * step the visitor is on when a submission was handled earlier in the request, and a fresh first
  * step otherwise.
+ *
+ * The options a template passes may hold the embed's `context` (values for notifications, flows
+ * and conditions) and the media id it `unlock`s after the form was sent; see EmbedContext.
  */
 final readonly class FormRenderer
 {
     public const string SCRIPT = __DIR__.'/../../../public/js/form-builder.js';
 
+    /**
+     * @param array{plausible?: bool, gtm?: bool, event_name?: string} $tracking
+     */
     public function __construct(
         private FormDefinitionProvider $formDefinitionProvider,
         private FormFlowFactory $formFlowFactory,
@@ -33,12 +40,16 @@ final readonly class FormRenderer
         private string $successParameter,
         private bool $includeScript,
         private bool $turboFrame = false,
+        private ?SubmittedForms $submittedForms = null,
+        private ?UnlockedFileResolverInterface $unlockedFileResolver = null,
+        private array $tracking = [],
     ) {
     }
 
     /**
      * @param FormDefinition|int|string $form a definition, a form key or a form id
-     * @param array<string, mixed> $context extra variables for the template
+     * @param array<string, mixed> $context extra variables for the template, plus the embed's
+     *                                      `context` and `unlock` (see EmbedContext::fromOptions())
      */
     public function render(FormDefinition|string|int $form, array $context = []): string
     {
@@ -51,12 +62,22 @@ final readonly class FormRenderer
         $request = $this->requestStack->getCurrentRequest();
 
         $turboFrame = \is_bool($context['turbo_frame'] ?? null) ? $context['turbo_frame'] : $this->turboFrame;
+        $embed = EmbedContext::fromOptions($context['context'] ?? null, $context['unlock'] ?? null);
+        $instance = EmbedContext::instance($definition->key, $embed);
+        $anchor = FormFlowFactory::NAME_PREFIX.$instance;
 
-        if ($request !== null && $request->query->get($this->successParameter) === $definition->key && $definition->afterSubmit === AfterSubmit::Message) {
-            return $this->twig->render($this->successTemplate, [...$context, 'definition' => $definition, 'turbo_frame' => $turboFrame, 'anchor' => FormFlowFactory::NAME_PREFIX.$definition->key]);
+        if ($request !== null && $request->query->get($this->successParameter) === $instance && $definition->afterSubmit === AfterSubmit::Message) {
+            $this->submittedForms?->markPersonal();
+            $submitted = $this->submittedForms?->find($instance);
+
+            // A file is only handed out to the visitor who sent the form: the parameter alone
+            // shows the form again.
+            if ($submitted !== null || $embed?->unlock === null) {
+                return $this->renderSuccess($definition, $submitted, [...$context, 'turbo_frame' => $turboFrame, 'anchor' => $anchor, 'embed_context' => $embed]);
+            }
         }
 
-        $flow = $this->handledFormRegistry->get($definition->key) ?? $this->formFlowFactory->createFresh($definition);
+        $flow = $this->handledFormRegistry->get($definition->key, $instance) ?? $this->formFlowFactory->createFresh($definition, $embed);
 
         return $this->twig->render($this->template, [
             ...$context,
@@ -68,7 +89,43 @@ final readonly class FormRenderer
             'turbo_frame' => $turboFrame,
             // A redirect leads to another page, which has no frame to put into this one.
             'break_out_of_frame' => $turboFrame && $definition->afterSubmit === AfterSubmit::Redirect,
-            'anchor' => FormFlowFactory::NAME_PREFIX.$definition->key,
+            'anchor' => $anchor,
+            'embed_context' => $embed,
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function renderSuccess(FormDefinition $definition, ?SubmittedForm $submitted, array $context): string
+    {
+        $file = null;
+        $event = null;
+
+        if ($submitted !== null) {
+            $unlock = $submitted->context->unlock;
+            $file = $unlock !== null ? $this->unlockedFileResolver?->resolve($unlock, $definition->locale) : null;
+
+            if (!$submitted->tracked) {
+                $event = [
+                    'form' => $definition->key,
+                    'event' => $definition->trackingEvent ?? ($this->tracking['event_name'] ?? 'form_submitted'),
+                    'context' => (object) $submitted->context->values,
+                    'download' => $file?->url,
+                    'plausible' => $this->tracking['plausible'] ?? false,
+                    'gtm' => $this->tracking['gtm'] ?? false,
+                ];
+                $this->submittedForms?->markTracked($submitted->instance);
+            }
+        }
+
+        return $this->twig->render($this->successTemplate, [
+            ...$context,
+            'definition' => $definition,
+            'file' => $file,
+            'submitted_event' => $event,
+            'include_script' => $this->includeScript,
+            'script_version' => self::scriptVersion(),
         ]);
     }
 

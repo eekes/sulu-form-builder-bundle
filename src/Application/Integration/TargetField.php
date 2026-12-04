@@ -19,6 +19,8 @@ final readonly class TargetField
     /**
      * @param string $label translation key in the "admin" domain, or literal text
      * @param string $type a hint for the editor (which answers fit), not enforced
+     * @param bool $hasMode whether the editor picks a mapping mode for it, when the action has
+     *                      modes; off for a key like an e-mail address that is never "appended"
      */
     public function __construct(
         public string $key,
@@ -26,6 +28,7 @@ final readonly class TargetField
         public bool $required = false,
         public string $type = self::TYPE_TEXT,
         public ?string $help = null,
+        public bool $hasMode = true,
     ) {
     }
 }

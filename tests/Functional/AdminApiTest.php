@@ -350,6 +350,26 @@ final class AdminApiTest extends FunctionalTestCase
         self::assertSame('datetime', $columns->at('createdAt.type'));
     }
 
+    public function testTheContextOfTheEmbedShowsAsColumnsAndInTheSubmission(): void
+    {
+        $form = self::createContactForm();
+        $this->storeSubmission($form, context: ['download_name' => 'Checklist', 'year' => 2026]);
+        $this->storeSubmission($form, 'john@example.com');
+
+        $columns = $this->request('GET', '/admin/metadata/list/'.Submission::LIST_KEY.'?formId='.$form->id.'&locale=en');
+        self::assertSame('Download name', $columns->at('context_download_name.label'));
+        self::assertSame('yes', $columns->at('context_download_name.visibility'));
+        self::assertSame('Year', $columns->at('context_year.label'));
+
+        $list = $this->request('GET', '/admin/api/form-submissions?formId='.$form->id.'&locale=en&page=1&limit=10');
+        self::assertSame('Checklist', $list->at('_embedded.'.Submission::RESOURCE_KEY.'.1.context_download_name'));
+        self::assertSame(1, $this->request('GET', '/admin/api/form-submissions?formId='.$form->id.'&locale=en&search=checklist')->at('total'), 'Found by its context.');
+
+        $submission = $this->request('GET', '/admin/api/form-submissions/'.self::submissions()[0]->id.'?locale=en');
+        self::assertSame(['download_name', 'year'], $submission->column('context', 'key'));
+        self::assertSame(['Checklist', '2026'], $submission->column('context', 'value'));
+    }
+
     public function testASubmissionIsReadWithEveryAnswerAndItsFiles(): void
     {
         $form = self::createContactForm();
@@ -409,7 +429,10 @@ final class AdminApiTest extends FunctionalTestCase
     /**
      * @return string the path of the stored file, when there is one
      */
-    private function storeSubmission(Form $form, string $email = 'jane@example.com', bool $withFile = false): string
+    /**
+     * @param array<string, null|bool|float|int|string> $context
+     */
+    private function storeSubmission(Form $form, string $email = 'jane@example.com', bool $withFile = false, array $context = []): string
     {
         $values = [new SubmittedValue('email', 'E-mail', 'email', $email, $email, true)];
         $path = '';
@@ -423,6 +446,7 @@ final class AdminApiTest extends FunctionalTestCase
         }
 
         $submission = new Submission(self::entityManager()->getReference(Form::class, $form->id) ?? $form, 'en', $values);
+        $submission->setContext($context);
         self::entityManager()->persist($submission);
         self::entityManager()->flush();
         // Two submissions in the same second still sort newest first.

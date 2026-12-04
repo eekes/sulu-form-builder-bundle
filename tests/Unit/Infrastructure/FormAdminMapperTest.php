@@ -160,6 +160,19 @@ final class FormAdminMapperTest extends TestCase
         self::assertSame('contact', $form->key);
     }
 
+    public function testTheTrackingEventIsAnOptionalName(): void
+    {
+        $form = new Form('download', 'Download');
+        $mapper = $this->mapper();
+
+        $mapper->apply($form, ['trackingEvent' => ' Gated download '], 'en');
+        self::assertSame('Gated download', $form->trackingEvent);
+        self::assertSame('Gated download', $mapper->toArray($form, 'en')['trackingEvent']);
+
+        $mapper->apply($form, ['trackingEvent' => ''], 'en');
+        self::assertNull($form->trackingEvent, 'Empty: the default of the website.');
+    }
+
     public function testAFormKeyIsDerivedFromTheTitleWhenItIsMissing(): void
     {
         $form = new Form('form', 'Contact');

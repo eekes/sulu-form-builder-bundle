@@ -7,7 +7,7 @@ on:
 
 jobs:
     test:
-        name: 'PHP ${{ matrix.php-version }} (${{ matrix.dependency-versions }})'
+        name: '${{ matrix.name }} (PHP ${{ matrix.php-version }})'
         runs-on: ubuntu-latest
 
         services:
@@ -27,11 +27,24 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                php-version: ['8.3', '8.4']
-                dependency-versions: ['highest']
                 include:
-                    - php-version: '8.3'
+                    # The newest of everything: Symfony 8, doctrine-bundle 3.
+                    - name: 'Highest'
+                      php-version: '8.5'
+                      dependency-versions: 'highest'
+                    # The oldest versions composer.json allows: Symfony 7.4.0, doctrine-bundle 2.
+                    - name: 'Lowest'
+                      php-version: '8.3'
                       dependency-versions: 'lowest'
+                    # Symfony 7.4 (the LTS that brought the form flow), everything else the newest.
+                    - name: 'Symfony 7.4'
+                      php-version: '8.4'
+                      dependency-versions: 'highest'
+                      symfony-require: '7.4.*'
+
+        env:
+            # Read by symfony/flex: keeps every symfony/* package on this version.
+            SYMFONY_REQUIRE: '${{ matrix.symfony-require }}'
 
         steps:
             - uses: actions/checkout@v4
@@ -39,9 +52,15 @@ jobs:
             - uses: shivammathur/setup-php@v2
               with:
                   php-version: '${{ matrix.php-version }}'
-                  extensions: ctype, iconv, intl, mbstring, pdo_mysql
+                  extensions: ctype, iconv, intl, mbstring, pdo_mysql, sodium
                   coverage: none
-                  tools: composer:v2
+                  tools: composer:v2, flex
+
+            # The lowest versions pull in random_compat 2, whose PHP 5 stub makes PHPStan read
+            # random_bytes() as untyped. Only here: projects replace that package, so composer.json
+            # must not conflict with it (the install-in-a-project job guards that).
+            - if: matrix.dependency-versions == 'lowest'
+              run: composer require --dev --no-update "paragonie/random_compat:^9.99.99"
 
             - uses: ramsey/composer-install@v3
               with:
@@ -51,8 +70,60 @@ jobs:
               env:
                   DATABASE_URL: 'mysql://root:ChangeMe@127.0.0.1:3306/sulu_form_builder?serverVersion=8.4'
 
-    static-analysis:
-        name: 'Static analysis and coding standard'
+            - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+    install-in-a-project:
+        # Every Symfony and Sulu skeleton replaces random_compat and the old polyfills in its root
+        # composer.json: a conflict with one of them in this package would make it uninstallable.
+        name: 'Installs in a Symfony project'
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  path: package
+
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  extensions: ctype, iconv, intl, mbstring, pdo_mysql, sodium
+                  coverage: none
+                  tools: composer:v2
+
+            - name: 'Resolve the package in a project with the replace block of symfony/skeleton'
+              run: |
+                  mkdir project
+                  cat > project/composer.json <<'JSON'
+                  {
+                      "name": "acme/project",
+                      "type": "project",
+                      "minimum-stability": "dev",
+                      "prefer-stable": true,
+                      "repositories": [
+                          {"type": "path", "url": "../package", "options": {"versions": {"eekes/sulu-form-builder-bundle": "1.99.0"}}}
+                      ],
+                      "require": {
+                          "php": ">=8.3",
+                          "eekes/sulu-form-builder-bundle": "*"
+                      },
+                      "replace": {
+                          "paragonie/random_compat": "2.*",
+                          "symfony/polyfill-ctype": "*",
+                          "symfony/polyfill-iconv": "*",
+                          "symfony/polyfill-php82": "*",
+                          "symfony/polyfill-php81": "*",
+                          "symfony/polyfill-php80": "*",
+                          "symfony/polyfill-php74": "*",
+                          "symfony/polyfill-php73": "*",
+                          "symfony/polyfill-php72": "*"
+                      },
+                      "config": {"allow-plugins": true}
+                  }
+                  JSON
+                  composer update --working-dir=project --dry-run --no-interaction
+
+    coding-standard:
+        name: 'Coding standard'
         runs-on: ubuntu-latest
 
         steps:
@@ -61,13 +132,11 @@ jobs:
             - uses: shivammathur/setup-php@v2
               with:
                   php-version: '8.3'
-                  extensions: ctype, iconv, intl, mbstring, pdo_mysql
+                  extensions: ctype, iconv, intl, mbstring, pdo_mysql, sodium
                   coverage: none
                   tools: composer:v2
 
             - uses: ramsey/composer-install@v3
-
-            - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
             - run: vendor/bin/php-cs-fixer fix --dry-run --diff
 

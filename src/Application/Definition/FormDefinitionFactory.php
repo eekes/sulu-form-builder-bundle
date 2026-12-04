@@ -53,6 +53,7 @@ final readonly class FormDefinitionFactory
             previousLabel: $form->text($locale, 'previousLabel'),
             storeSubmissions: $form->storeSubmissions,
             spamChecks: $this->spamCheckRegistry?->resolve($form->spamChecks()) ?? [],
+            trackingEvent: $form->trackingEvent,
         );
     }
 

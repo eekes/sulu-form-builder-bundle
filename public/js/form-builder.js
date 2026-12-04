@@ -9,6 +9,11 @@
  *
  * It also adds and removes the rows of a repeater, from the prototype the server rendered.
  *
+ * After a form was sent, its success message fires the browser event "eekes-form:submitted" (with
+ * the form key, the event name and the context of the embed), passes it on to Plausible or Google
+ * Tag Manager when the server says so, and starts the download of the file the form unlocks. The
+ * server only asks for that once per submission, so a refresh neither tracks nor downloads again.
+ *
  * No dependencies, no build step: include it once, it handles every form on the page, including
  * forms that are added later (Turbo, Live Components).
  */
@@ -372,8 +377,50 @@
         apply(form);
     }
 
+    /**
+     * Handles a success message once: the attribute is removed before anything else happens.
+     */
+    function submitted(element) {
+        var detail = parse(element, 'data-eekes-submitted');
+        var win = element.ownerDocument.defaultView || {};
+
+        element.removeAttribute('data-eekes-submitted');
+
+        if (!detail || typeof detail !== 'object') {
+            return;
+        }
+
+        var context = detail.context && typeof detail.context === 'object' ? detail.context : {};
+        var props = {form: detail.form};
+
+        Object.keys(context).forEach(function (key) { props[key] = context[key]; });
+
+        if (typeof win.CustomEvent === 'function') {
+            element.dispatchEvent(new win.CustomEvent('eekes-form:submitted', {bubbles: true, detail: {form: detail.form, event: detail.event, context: context, download: detail.download || null}}));
+        }
+
+        if (detail.plausible && typeof win.plausible === 'function') {
+            win.plausible(detail.event, {props: props});
+        }
+
+        if (detail.gtm) {
+            var push = {event: detail.event, eekes_form: detail.form};
+
+            Object.keys(context).forEach(function (key) { push[key] = context[key]; });
+            win.dataLayer = win.dataLayer || [];
+            win.dataLayer.push(push);
+        }
+
+        var link = detail.download ? element.querySelector('[data-eekes-download]') : null;
+
+        if (link) {
+            link.click();
+        }
+    }
+
     function scan(document) {
         Array.prototype.forEach.call(document.querySelectorAll('form.eekes-form'), init);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-eekes-submitted]'), submitted);
     }
 
     function start(document) {
@@ -395,5 +442,5 @@
         }
     }
 
-    return {apply: apply, fieldKey: fieldKey, init: init, isMet: isMet, isSetMet: isSetMet, start: start, values: values};
+    return {apply: apply, fieldKey: fieldKey, init: init, isMet: isMet, isSetMet: isSetMet, scan: scan, start: start, submitted: submitted, values: values};
 });

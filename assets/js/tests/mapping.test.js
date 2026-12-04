@@ -1,5 +1,5 @@
 // @flow
-import {FIXED_VALUE, NOT_MAPPED, customTargets, missingRequired, removeTarget, setFixedValue, setSource, sourceOf, toTargetKey, withDynamicFields} from '../flow/mapping';
+import {FIXED_VALUE, NOT_MAPPED, customTargets, missingRequired, modeOf, removeTarget, setFixedValue, setMode, setSource, sourceOf, toTargetKey, withDynamicFields} from '../flow/mapping';
 
 test('A target is filled from an answer, a fixed value, or not at all', () => {
     let mapping = setSource({}, 'email', 'email_field');
@@ -49,4 +49,34 @@ test('Fields of the remote account follow the declared ones, without doubles', (
     expect(fields[0].required).toBe(true);
     expect(missingRequired({email: {source: 'field', field: 'email'}}, fields)).toEqual(['VAT']);
     expect(customTargets({COMPANY: {source: 'value', value: 'Acme'}, extra: {source: 'value', value: 'x'}}, fields.map((field) => field.key))).toEqual(['extra']);
+});
+
+describe('the mode of a mapping', () => {
+    const modes = [{key: 'overwrite'}, {key: 'if_empty'}, {key: 'append'}];
+
+    test('is the default until the editor picks another, and the default is not stored', () => {
+        let mapping = setSource({}, 'MMERGE9', 'file');
+        expect(modeOf(mapping, 'MMERGE9', modes)).toBe('overwrite');
+
+        mapping = setMode(mapping, 'MMERGE9', 'append', modes);
+        expect(mapping.MMERGE9).toEqual({source: 'field', field: 'file', mode: 'append'});
+        expect(modeOf(mapping, 'MMERGE9', modes)).toBe('append');
+
+        mapping = setMode(mapping, 'MMERGE9', 'overwrite', modes);
+        expect(mapping.MMERGE9).toEqual({source: 'field', field: 'file'});
+    });
+
+    test('survives a change of source', () => {
+        let mapping = setMode(setSource({}, 'MMERGE9', 'file'), 'MMERGE9', 'append', modes);
+
+        mapping = setSource(mapping, 'MMERGE9', FIXED_VALUE);
+        mapping = setFixedValue(mapping, 'MMERGE9', '{{ context.download_name }}');
+        expect(mapping.MMERGE9).toEqual({source: 'value', value: '{{ context.download_name }}', mode: 'append'});
+    });
+
+    test('falls back to the default for a mode the action no longer offers, and is nothing without modes', () => {
+        expect(modeOf({x: {source: 'field', field: 'a', mode: 'gone'}}, 'x', modes)).toBe('overwrite');
+        expect(modeOf({x: {source: 'field', field: 'a'}}, 'x', [])).toBeNull();
+        expect(setMode({}, 'x', 'append', modes)).toEqual({});
+    });
 });

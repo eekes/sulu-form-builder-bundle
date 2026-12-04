@@ -15,6 +15,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\IntegrationRunAttempt;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\NotificationDelivery;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\FormDefinition;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\FormRepository;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
@@ -67,6 +68,7 @@ final readonly class SubmissionProcessor
         $submission = new Submission($form, $definition->locale, $this->valueCollector->collect($definition, $data));
         $submission->url = $context->url;
         $submission->webspaceKey = $context->webspaceKey;
+        $submission->setContext($context->embed->values ?? []);
 
         $validated = new SubmissionValidatedEvent($definition, $submission, $context);
         $verdict = $this->spamVerdicts?->take($definition->key);
@@ -132,7 +134,12 @@ final readonly class SubmissionProcessor
         $submission->release();
         $this->submissionRepository->save($submission);
 
-        $context = new SubmissionContext(locale: $submission->locale, webspaceKey: $submission->webspaceKey, url: $submission->url);
+        $context = new SubmissionContext(
+            locale: $submission->locale,
+            webspaceKey: $submission->webspaceKey,
+            url: $submission->url,
+            embed: $submission->context() === [] ? null : new EmbedContext($submission->context()),
+        );
         $this->eventDispatcher->dispatch(new SubmissionCreatedEvent($definition, $submission, $context));
         $this->notificationSender->send($definition, $submission, $context, NotificationDelivery::TRIGGER_RELEASE);
         $this->integrationRunner?->start($definition, $submission, IntegrationRunAttempt::TRIGGER_RELEASE);

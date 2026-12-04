@@ -16,6 +16,6 @@ final class PlaceholderText
 {
     public static function expand(string $text): string
     {
-        return (string) preg_replace("/%placeholder:([a-z_]+(?:\\('[\\p{L}_]+'\\))?)%/u", '{{ $1 }}', $text);
+        return (string) preg_replace("/%placeholder:([a-z_]+(?:\\.[a-z_]+)?(?:\\('[\\p{L}_]+'\\))?)%/u", '{{ $1 }}', $text);
     }
 }

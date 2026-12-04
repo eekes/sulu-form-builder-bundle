@@ -70,6 +70,22 @@ final class IntegrationFlowTest extends WebsiteTestCase
         self::assertCount(1, self::recorder()->recorded(IntegrationRunFinishedEvent::class));
     }
 
+    public function testTheModeOfAMappingIsKeptWithTheRunAndHandedToTheIntegration(): void
+    {
+        $form = self::createContactForm();
+        self::createFlow($form, 'fake_crm', 'create_lead', [
+            'email' => ['source' => 'field', 'field' => 'email'],
+            'source' => ['source' => 'value', 'value' => 'website', 'mode' => 'append'],
+        ], ['pipeline' => 'sales']);
+
+        $this->submit($form, 'step1', ['name' => 'Jane', 'email' => 'jane@example.com']);
+
+        self::assertSame(['source' => 'append'], self::runs()[0]->modes, 'A snapshot: a retry writes the same way.');
+        $request = self::service(FakeCrmIntegration::class)->requests[0];
+        self::assertSame('append', $request->mode('source', 'overwrite'));
+        self::assertSame('overwrite', $request->mode('name', 'overwrite'), 'The default for a mapping without a mode.');
+    }
+
     public function testTheRowsOfARepeaterAreMappedAsTheirReadableText(): void
     {
         $form = self::createForm('event', [['key' => 'step1', 'fields' => [

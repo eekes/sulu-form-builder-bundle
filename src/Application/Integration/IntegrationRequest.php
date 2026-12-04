@@ -14,6 +14,8 @@ final readonly class IntegrationRequest
     /**
      * @param array<string, mixed> $values the mapped values, by target field key
      * @param array<string, mixed> $settings what the editor configured
+     * @param array<string, string> $modes the mapping mode the editor picked, by target field key
+     *                                     (see MappingMode); missing for the default
      */
     public function __construct(
         public string $action,
@@ -21,7 +23,16 @@ final readonly class IntegrationRequest
         public array $settings,
         public Submission $submission,
         public string $flowName,
+        public array $modes = [],
     ) {
+    }
+
+    /**
+     * How a value is to be written: the mode the editor picked, or $default.
+     */
+    public function mode(string $key, string $default): string
+    {
+        return $this->modes[$key] ?? $default;
     }
 
     public function value(string $key): mixed

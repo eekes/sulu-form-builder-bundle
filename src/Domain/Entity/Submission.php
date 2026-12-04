@@ -6,6 +6,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Domain\Entity;
 
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\StoredFile;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\SubmittedValue;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
@@ -59,6 +60,14 @@ class Submission
      */
     #[ORM\Column(type: Types::TEXT)]
     private string $searchText = '';
+
+    /**
+     * What the page that embedded the form passed as its context, e.g. the name of a download.
+     *
+     * @var null|array<string, null|bool|float|int|string>
+     */
+    #[ORM\Column(name: 'embed_context', type: Types::JSON, nullable: true)]
+    private ?array $context = null;
 
     /**
      * The page the form was sent from.
@@ -135,7 +144,61 @@ class Submission
     public function setValues(array $values): void
     {
         $this->values = array_map(static fn (SubmittedValue $value): array => $value->toArray(), $values);
-        $this->searchText = mb_strtolower(implode(' ', array_map(static fn (SubmittedValue $value): string => $value->display, $values)));
+        $this->updateSearchText();
+    }
+
+    /**
+     * What the page that embedded the form passed as its context, by key.
+     *
+     * @return array<string, null|bool|float|int|string>
+     */
+    public function context(): array
+    {
+        return EmbedContext::fromArray($this->context)->values;
+    }
+
+    /**
+     * @param array<string, null|bool|float|int|string> $context
+     */
+    public function setContext(array $context): void
+    {
+        $this->context = $context === [] ? null : EmbedContext::fromArray($context)->values;
+        $this->updateSearchText();
+    }
+
+    public function contextValue(string $key): bool|float|int|string|null
+    {
+        return $this->context()[$key] ?? null;
+    }
+
+    /**
+     * What conditions are evaluated against: the answers by field key, plus "locale" and every
+     * context value as "context.<key>". An answer wins over "locale" when a field has that key.
+     *
+     * @return array<string, mixed>
+     */
+    public function conditionValues(): array
+    {
+        $values = ['locale' => $this->locale];
+
+        foreach ($this->context() as $key => $value) {
+            $values['context.'.$key] = $value;
+        }
+
+        return [...$values, ...$this->toArray()];
+    }
+
+    private function updateSearchText(): void
+    {
+        $parts = array_map(static fn (SubmittedValue $value): string => $value->display, $this->values());
+
+        foreach ($this->context() as $value) {
+            if (\is_string($value) || \is_int($value) || \is_float($value)) {
+                $parts[] = (string) $value;
+            }
+        }
+
+        $this->searchText = mb_strtolower(implode(' ', $parts));
     }
 
     /**

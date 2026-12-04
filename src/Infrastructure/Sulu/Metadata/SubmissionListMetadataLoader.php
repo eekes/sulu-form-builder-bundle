@@ -8,6 +8,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Definition\FormDefinitionFactory;
 use Eekes\Sulu\FormBuilderBundle\Application\FieldType\FieldTypeRegistry;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\FormRepository;
+use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Admin\SubmissionPresenter;
 use Sulu\Bundle\AdminBundle\Metadata\ListMetadata\FieldMetadata;
 use Sulu\Bundle\AdminBundle\Metadata\ListMetadata\ListMetadata;
@@ -27,6 +28,7 @@ final readonly class SubmissionListMetadataLoader implements ListMetadataLoaderI
         private FormRepository $formRepository,
         private FieldTypeRegistry $fieldTypeRegistry,
         private TranslatorInterface $translator,
+        private ?SubmissionRepository $submissionRepository = null,
     ) {
     }
 
@@ -75,6 +77,11 @@ final readonly class SubmissionListMetadataLoader implements ListMetadataLoaderI
             $label = \is_string($label) && trim(strip_tags($label)) !== '' ? trim(strip_tags($label)) : $field->key;
 
             $list->addField(self::field(SubmissionPresenter::COLUMN_PREFIX.$field->key, $label, 'string', $field->showInList ? 'always' : 'no', false));
+        }
+
+        // What the page that embedded the form passed, e.g. the name of a download.
+        foreach ($this->submissionRepository?->contextKeys($form->id) ?? [] as $key) {
+            $list->addField(self::field(SubmissionPresenter::CONTEXT_PREFIX.$key, ucfirst(str_replace('_', ' ', $key)), 'string', 'yes', false));
         }
 
         $list->addField(self::field('locale', $this->translator->trans('sulu_admin.language', [], 'admin', $locale), 'string', 'no', false));

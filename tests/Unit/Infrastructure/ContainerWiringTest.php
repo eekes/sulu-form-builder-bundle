@@ -43,6 +43,25 @@ final class ContainerWiringTest extends TestCase
         self::assertTrue($container->hasDefinition(FormComponent::class));
     }
 
+    /**
+     * Symfony 8.1 deprecates indexing tagged services through a static method (Sulu's
+     * PropertyResolverInterface::getType(), Admin::getPriority()): the tags carry the index and the
+     * priority themselves, so no deprecation is triggered on any Symfony version.
+     */
+    public function testSuluTagsCarryTheirIndexAndPriority(): void
+    {
+        $container = $this->load(['SuluAdminBundle' => 'x', 'SuluContentBundle' => 'x']);
+
+        self::assertSame(
+            [['type' => SingleFormSelectionPropertyResolver::getType()]],
+            $container->getDefinition(SingleFormSelectionPropertyResolver::class)->getTag('sulu_content.property_resolver'),
+        );
+        self::assertSame(
+            [['priority' => FormAdmin::getPriority()]],
+            $container->getDefinition(FormAdmin::class)->getTag('sulu.admin'),
+        );
+    }
+
     public function testTheConfigurationBecomesParameters(): void
     {
         $container = $this->load([], ['sender' => ['email' => 'forms@example.com'], 'rendering' => ['column_classes' => 'mb-4']]);

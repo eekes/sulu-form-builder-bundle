@@ -22,6 +22,11 @@ final readonly class SubmissionPresenter
     public const string COLUMN_PREFIX = 'field_';
 
     /**
+     * Prefix of the list columns that hold a value of the embed's context.
+     */
+    public const string CONTEXT_PREFIX = 'context_';
+
+    /**
      * Who caught a submission a listener marked as spam.
      */
     public const string LISTENER = 'listener';
@@ -51,6 +56,10 @@ final readonly class SubmissionPresenter
             $row[self::COLUMN_PREFIX.$value->key] = $value->display;
         }
 
+        foreach ($submission->context() as $key => $value) {
+            $row[self::CONTEXT_PREFIX.$key] = self::contextText($value);
+        }
+
         return $row;
     }
 
@@ -61,6 +70,10 @@ final readonly class SubmissionPresenter
      */
     public function detail(Submission $submission, string $locale, \Closure $fileUrl): array
     {
+        // In key order: the database keeps JSON in an order of its own.
+        $context = $submission->context();
+        ksort($context);
+
         $detail = [
             'id' => $submission->id,
             'formId' => $submission->form->id,
@@ -80,6 +93,10 @@ final readonly class SubmissionPresenter
                     'url' => $fileUrl($submission, $value, $index),
                 ], $value->files, array_keys($value->files)),
             ], $submission->values()),
+            'context' => array_map(static fn (string $key, mixed $value): array => [
+                'key' => $key,
+                'value' => self::contextText($value),
+            ], array_keys($context), $context),
         ];
 
         if ($submission->isSpam()) {
@@ -89,6 +106,18 @@ final readonly class SubmissionPresenter
         }
 
         return $detail;
+    }
+
+    /**
+     * A value of the context as the admin shows it.
+     */
+    public static function contextText(mixed $value): string
+    {
+        return match (true) {
+            $value === true => '1',
+            \is_scalar($value) => (string) $value,
+            default => '',
+        };
     }
 
     /**

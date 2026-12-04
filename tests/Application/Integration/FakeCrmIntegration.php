@@ -13,6 +13,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Integration\IntegrationRequest;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\IntegrationRequirement;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\IntegrationResult;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\IntegrationStatus;
+use Eekes\Sulu\FormBuilderBundle\Application\Integration\MappingMode;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\Setting;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\TargetField;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\TestableIntegrationInterface;
@@ -51,7 +52,7 @@ final class FakeCrmIntegration implements ConnectableIntegrationInterface, Testa
                 key: 'create_lead',
                 title: 'Create lead',
                 fields: [
-                    new TargetField('email', 'E-mail', required: true, type: TargetField::TYPE_EMAIL),
+                    new TargetField('email', 'E-mail', required: true, type: TargetField::TYPE_EMAIL, hasMode: false),
                     new TargetField('name', 'Name'),
                     new TargetField('source', 'Source'),
                 ],
@@ -60,6 +61,10 @@ final class FakeCrmIntegration implements ConnectableIntegrationInterface, Testa
                     new Setting('notify', 'Notify sales', Setting::TYPE_CHECKBOX),
                 ],
                 allowCustomFields: true,
+                mappingModes: [
+                    new MappingMode('overwrite', 'Overwrite'),
+                    new MappingMode('append', 'Add to the list', 'Keeps what the CRM has.'),
+                ],
             ),
         ];
     }

@@ -60,6 +60,32 @@ final class SubmissionTest extends TestCase
         self::assertTrue($submission->isPersisted());
     }
 
+    public function testTheContextOfTheEmbedIsKeptAndSearchable(): void
+    {
+        $submission = $this->submission();
+        $submission->setContext(['download_name' => 'PN/TS Checklist', 'media' => 12, 'gated' => true]);
+
+        self::assertSame(['download_name' => 'PN/TS Checklist', 'media' => 12, 'gated' => true], $submission->context());
+        self::assertSame('PN/TS Checklist', $submission->contextValue('download_name'));
+        self::assertNull($submission->contextValue('unknown'));
+        self::assertStringContainsString('pn/ts checklist 12', $submission->searchText());
+
+        $submission->setValues([]);
+        self::assertStringContainsString('pn/ts checklist', $submission->searchText(), 'Kept when the answers change.');
+    }
+
+    public function testConditionsSeeTheAnswersTheLocaleAndTheContext(): void
+    {
+        $submission = $this->submission();
+        $submission->setContext(['campaign' => 'spring']);
+
+        $values = $submission->conditionValues();
+
+        self::assertSame('en', $values['locale']);
+        self::assertSame('spring', $values['context.campaign']);
+        self::assertSame(['sales', 'support'], $values['topics']);
+    }
+
     private function submission(): Submission
     {
         return new Submission(new Form('contact', 'Contact'), 'en', [

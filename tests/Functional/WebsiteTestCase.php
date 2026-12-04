@@ -7,6 +7,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Tests\Functional;
 use Eekes\Sulu\FormBuilderBundle\Application\Form\FormFlowFactory;
 use Eekes\Sulu\FormBuilderBundle\Application\Rendering\FormRenderer;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Symfony\EventListener\FormSubmissionListener;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -41,16 +42,17 @@ abstract class WebsiteTestCase extends FunctionalTestCase
      * @param array<string, mixed> $stepData the answers of the step
      * @param string $button "next", "previous" or "finish"
      * @param array<string, mixed> $files uploads of the step, by field key
+     * @param null|string $context the token of the embed's hidden context field (see contextToken())
      *
      * @return null|Response the response the listener set: a redirect after the last step, nothing otherwise
      */
-    protected function submit(Form $form, string $step, array $stepData, string $button = 'finish', array $files = [], string $query = ''): ?Response
+    protected function submit(Form $form, string $step, array $stepData, string $button = 'finish', array $files = [], string $query = '', ?string $context = null): ?Response
     {
         $name = FormFlowFactory::NAME_PREFIX.$form->key;
         $request = Request::create(
             'https://example.com/contact'.($query !== '' ? '?'.$query : ''),
             'POST',
-            [$name => [$step => $stepData, 'navigator' => [$button => '']]],
+            [$name => [$step => $stepData, 'navigator' => [$button => '']] + ($context !== null ? [EmbedContext::FIELD => $context] : [])],
             [],
             $files === [] ? [] : [$name => [$step => $files]],
         );
@@ -76,8 +78,10 @@ abstract class WebsiteTestCase extends FunctionalTestCase
 
     /**
      * Renders the form on the current request, the way a page template does.
+     *
+     * @param array<string, mixed> $options what the template passes, e.g. ['context' => [...], 'unlock' => 12]
      */
-    protected function render(Form $form, ?string $url = null): string
+    protected function render(Form $form, ?string $url = null, array $options = []): string
     {
         if ($url !== null) {
             $request = Request::create($url);
@@ -86,7 +90,32 @@ abstract class WebsiteTestCase extends FunctionalTestCase
             self::service(RequestStack::class)->push($request);
         }
 
-        return self::service(FormRenderer::class)->render($form->key);
+        return self::service(FormRenderer::class)->render($form->key, $options);
+    }
+
+    /**
+     * The token in the hidden context field of a rendered form, as the browser would post it.
+     */
+    protected static function contextToken(string $html): string
+    {
+        self::assertSame(1, preg_match('/name="eekes_form_[a-z0-9_]+\[_context\]"[^>]*value="([^"]+)"/', $html, $match), 'The form carries its context.');
+
+        return $match[1];
+    }
+
+    /**
+     * The response headers the page would get.
+     */
+    protected function pageResponse(): Response
+    {
+        $request = self::service(RequestStack::class)->getCurrentRequest() ?? Request::create('/');
+        $response = new Response('page');
+        $response->setPublic();
+        $response->setSharedMaxAge(3600);
+        $response->headers->set('X-Reverse-Proxy-TTL', '3600');
+        self::service(FormSubmissionListener::class)->onKernelResponse(new ResponseEvent(self::$kernel ?? self::bootKernel(), $request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+        return $response;
     }
 
     /**

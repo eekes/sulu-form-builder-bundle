@@ -15,8 +15,9 @@ use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Content\SingleFormSelection
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
 
+    // The type on the tag: Symfony 8.1 deprecates reading the index from the static getType().
     $services->set(SingleFormSelectionPropertyResolver::class)
-        ->tag('sulu_content.property_resolver');
+        ->tag('sulu_content.property_resolver', ['type' => SingleFormSelectionPropertyResolver::getType()]);
 
     $services->set(FormResourceLoader::class)
         ->args([service(FormDefinitionProvider::class)])

@@ -7,6 +7,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\DynamicFieldsIntegrationInterface;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\IntegrationAction;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\IntegrationRegistry;
+use Eekes\Sulu\FormBuilderBundle\Application\Integration\MappingMode;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\Setting;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\TargetField;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Admin\FormAdmin;
@@ -62,6 +63,12 @@ final class IntegrationController extends AbstractAdminController
                     // Whether the modal asks for more fields once the settings are picked.
                     'dynamicFields' => $integration instanceof DynamicFieldsIntegrationInterface,
                     'fields' => array_map(fn (TargetField $field): array => $this->field($field, $locale), $action->fields),
+                    // How a mapped value may be written; the first is the default.
+                    'mappingModes' => array_map(fn (MappingMode $mode): array => [
+                        'key' => $mode->key,
+                        'label' => $this->trans($mode->label, $locale),
+                        'help' => $mode->help !== null ? $this->trans($mode->help, $locale) : null,
+                    ], $action->mappingModes),
                     'settings' => array_map(fn (Setting $setting): array => [
                         'key' => $setting->key,
                         'label' => $this->trans($setting->label, $locale),
@@ -151,7 +158,7 @@ final class IntegrationController extends AbstractAdminController
     }
 
     /**
-     * @return array{key: string, label: string, required: bool, type: string, help: null|string}
+     * @return array{key: string, label: string, required: bool, type: string, help: null|string, hasMode: bool}
      */
     private function field(TargetField $field, ?string $locale): array
     {
@@ -161,6 +168,7 @@ final class IntegrationController extends AbstractAdminController
             'required' => $field->required,
             'type' => $field->type,
             'help' => $field->help !== null ? $this->trans($field->help, $locale) : null,
+            'hasMode' => $field->hasMode,
         ];
     }
 
