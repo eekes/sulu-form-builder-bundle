@@ -117,7 +117,7 @@
     "eekes_form_builder.field.show_in_list_label": "Afficher dans la liste des soumissions",
     "eekes_form_builder.field.show_in_list_info": "Les autres réponses sont à un clic dans les paramètres des colonnes.",
     "eekes_form_builder.field.key": "Clé",
-    "eekes_form_builder.field.key_info": "Utilisée dans les e-mails sous la forme %placeholder:cle% et par les développeurs. Laisser vide pour la déduire du libellé.",
+    "eekes_form_builder.field.key_info": "Le nom de la réponse dans les placeholders (%placeholder:cle%) des e-mails et des intégrations, et dans ce que reçoivent les webhooks et les développeurs. Laisser vide pour la déduire du libellé.",
     "eekes_form_builder.field.advanced": "Avancé",
     "eekes_form_builder.field.validation": "Validation",
     "eekes_form_builder.field.min_length": "Longueur minimale",
@@ -359,5 +359,8 @@
     "eekes_form_builder.spam_reason.by_hand": "Un rédacteur l’a déplacée vers le spam.",
     "eekes_form_builder.spam_reason.by_hand_by": "Par {name}.",
     "eekes_form_builder.not_spam_info": "« Pas un spam » la déplace vers les soumissions et envoie maintenant ses e-mails et intégrations.",
-    "eekes_form_builder.not_spam_by_hand_info": "« Pas un spam » la remet parmi les soumissions. Ses e-mails et intégrations ont été exécutés à son arrivée et ne sont pas répétés."
+    "eekes_form_builder.not_spam_by_hand_info": "« Pas un spam » la remet parmi les soumissions. Ses e-mails et intégrations ont été exécutés à son arrivée et ne sont pas répétés.",
+    "eekes_form_builder.forms_list": "Formulaires",
+    "eekes_form_builder.form": "Formulaire",
+    "eekes_form_builder.summary": "Résumé"
 }

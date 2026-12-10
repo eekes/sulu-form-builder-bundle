@@ -16,11 +16,11 @@ use Sulu\Bundle\AdminBundle\Metadata\ListMetadata\ListMetadataLoaderInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * The columns of the submissions list are the fields of the form: the ones the editor marked
+ * The columns of the submissions list of a form are the fields of the form: the ones the editor marked
  * "show in list" are visible, every other answer is one click away in the column settings.
  *
  * Built per request rather than from XML, and never cached: the form changes whenever an editor
- * adds a field.
+ * adds a field. Also the columns and filters of the overview of every form's submissions.
  */
 final readonly class SubmissionListMetadataLoader implements ListMetadataLoaderInterface
 {
@@ -34,6 +34,10 @@ final readonly class SubmissionListMetadataLoader implements ListMetadataLoaderI
 
     public function getMetadata(string $key, string $locale, array $metadataOptions = []): ?ListMetadata
     {
+        if ($key === Submission::OVERVIEW_LIST_KEY || $key === Submission::SPAM_OVERVIEW_LIST_KEY) {
+            return $this->overview($locale, $key === Submission::SPAM_OVERVIEW_LIST_KEY);
+        }
+
         if ($key !== Submission::LIST_KEY && $key !== Submission::SPAM_LIST_KEY) {
             return null;
         }
@@ -85,6 +89,67 @@ final readonly class SubmissionListMetadataLoader implements ListMetadataLoaderI
         }
 
         $list->addField(self::field('locale', $this->translator->trans('sulu_admin.language', [], 'admin', $locale), 'string', 'no', false));
+
+        return $list;
+    }
+
+    /**
+     * Every form asks something else, so instead of a column per answer: the form, and a summary
+     * of the answers. Filters on the form, the date and the language. The spam of every form also
+     * shows why it was caught and where it came from.
+     */
+    private function overview(string $locale, bool $spam): ListMetadata
+    {
+        $list = new ListMetadata();
+        $list->setCacheable(false);
+
+        $forms = [];
+
+        foreach ($this->formRepository->findAllByTitle() as $form) {
+            $forms[(string) $form->id] = $form->title;
+        }
+
+        $locales = [];
+
+        foreach ($this->submissionRepository?->locales($spam) ?? [] as $submissionLocale) {
+            $locales[$submissionLocale] = $submissionLocale;
+        }
+
+        $list->addField(self::field('id', $this->translator->trans('sulu_admin.id', [], 'admin', $locale), 'integer', 'no', true));
+
+        $createdAt = self::field('createdAt', $this->translator->trans('eekes_form_builder.submitted_at', [], 'admin', $locale), 'datetime', 'always', true);
+        $createdAt->setFilterType('datetime');
+        $list->addField($createdAt);
+
+        $form = self::field('form', $this->translator->trans('eekes_form_builder.form', [], 'admin', $locale), 'string', 'always', false);
+        $form->setFilterType('select');
+        $form->setFilterTypeParameters(['options' => $forms]);
+        $list->addField($form);
+
+        if ($spam) {
+            foreach (['spamCheck' => ['eekes_form_builder.spam_check', 'always'], 'spamReason' => ['eekes_form_builder.spam_reason', 'always']] as $name => [$label, $visibility]) {
+                $list->addField(self::field($name, $this->translator->trans($label, [], 'admin', $locale), 'string', $visibility, false));
+            }
+        }
+
+        $list->addField(self::field('summary', $this->translator->trans('eekes_form_builder.summary', [], 'admin', $locale), 'string', 'always', false));
+
+        if ($spam) {
+            foreach ([
+                'spamScore' => ['eekes_form_builder.spam_score', 'no'],
+                'ipAddress' => ['eekes_form_builder.ip_address', 'always'],
+                'userAgent' => ['eekes_form_builder.user_agent', 'no'],
+            ] as $name => [$label, $visibility]) {
+                $list->addField(self::field($name, $this->translator->trans($label, [], 'admin', $locale), 'string', $visibility, false));
+            }
+        }
+
+        $language = self::field('locale', $this->translator->trans('sulu_admin.language', [], 'admin', $locale), 'string', 'no', false);
+        $language->setFilterType('select');
+        $language->setFilterTypeParameters(['options' => $locales]);
+        $list->addField($language);
+
+        $list->addField(self::field('url', $this->translator->trans('eekes_form_builder.sent_from', [], 'admin', $locale), 'string', 'no', false));
 
         return $list;
     }

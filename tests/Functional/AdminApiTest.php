@@ -350,6 +350,55 @@ final class AdminApiTest extends FunctionalTestCase
         self::assertSame('datetime', $columns->at('createdAt.type'));
     }
 
+    public function testTheOverviewListsTheSubmissionsOfEveryFormAndFiltersThem(): void
+    {
+        $contact = self::createContactForm();
+        $quote = self::createForm('quote', [[
+            'key' => 'step1',
+            'fields' => [['key' => 'company', 'type' => 'text', 'translations' => ['en' => ['label' => 'Company']]]],
+        ]]);
+        $this->storeSubmission($contact, createdAt: '-10 days');
+        $this->storeSubmission($quote, locale: 'nl', values: [new SubmittedValue('company', 'Company', 'text', 'Acme', 'Acme')]);
+        $this->storeSubmission($contact, 'bot@example.com');
+        self::submissions()[2]->markAsSpamByHand('An editor');
+        self::entityManager()->flush();
+
+        $all = $this->request('GET', '/admin/api/form-submissions?page=1&limit=10');
+        self::assertSame(2, $all->at('total'), 'Every form, but no spam.');
+        self::assertSame(['Quote', 'Contact'], $all->column('_embedded.'.Submission::RESOURCE_KEY, 'form'), 'Newest first.');
+        self::assertSame(['Acme', 'jane@example.com'], $all->column('_embedded.'.Submission::RESOURCE_KEY, 'summary'));
+
+        $filtered = fn (string $query): mixed => $this->request('GET', '/admin/api/form-submissions?page=1&limit=10&'.$query)->at('total');
+        self::assertSame(1, $filtered('filter[form]='.$quote->id));
+        self::assertSame(2, $filtered('filter[form]='.$quote->id.','.$contact->id));
+        self::assertSame(1, $filtered('filter[locale]=nl'));
+        self::assertSame(1, $filtered('filter[createdAt][from]='.urlencode((new \DateTimeImmutable('-1 day'))->format('Y-m-d H:i'))));
+        self::assertSame(1, $filtered('filter[createdAt][to]='.urlencode((new \DateTimeImmutable('-1 day'))->format('Y-m-d H:i'))));
+        self::assertSame(1, $filtered('search=acme'));
+
+        $this->client->request('GET', '/admin/api/form-submissions?filter[createdAt][from]=yesterday-ish');
+        self::assertResponseStatusCodeSame(400);
+
+        $columns = $this->request('GET', '/admin/metadata/list/'.Submission::OVERVIEW_LIST_KEY);
+        self::assertSame('select', $columns->at('form.filterType'));
+        self::assertEquals([$contact->id => 'Contact', $quote->id => 'Quote'], $columns->at('form.filterTypeParameters.options'), 'Every form.');
+        self::assertSame(['en' => 'en', 'nl' => 'nl'], $columns->at('locale.filterTypeParameters.options'), 'The languages submissions came in.');
+        self::assertSame('datetime', $columns->at('createdAt.filterType'));
+        self::assertSame('always', $columns->at('summary.visibility'));
+
+        $spam = $this->request('GET', '/admin/api/form-spam?page=1&limit=10');
+        self::assertSame(1, $spam->at('total'), 'The spam tab: only spam, of every form.');
+        self::assertSame('Contact', $spam->at('_embedded.'.Submission::SPAM_RESOURCE_KEY.'.0.form'));
+        self::assertSame('bot@example.com', $spam->at('_embedded.'.Submission::SPAM_RESOURCE_KEY.'.0.summary'));
+        self::assertSame('By An editor.', $spam->at('_embedded.'.Submission::SPAM_RESOURCE_KEY.'.0.spamReason'));
+        self::assertSame(0, $this->request('GET', '/admin/api/form-spam?filter[form]='.$quote->id)->at('total'));
+
+        $spamColumns = $this->request('GET', '/admin/metadata/list/'.Submission::SPAM_OVERVIEW_LIST_KEY);
+        self::assertSame('always', $spamColumns->at('spamCheck.visibility'));
+        self::assertSame('always', $spamColumns->at('ipAddress.visibility'));
+        self::assertSame(['en' => 'en'], $spamColumns->at('locale.filterTypeParameters.options'), 'The languages spam came in.');
+    }
+
     public function testTheContextOfTheEmbedShowsAsColumnsAndInTheSubmission(): void
     {
         $form = self::createContactForm();
@@ -407,7 +456,7 @@ final class AdminApiTest extends FunctionalTestCase
         self::assertResponseIsSuccessful();
         $config = (string) $this->client->getResponse()->getContent();
 
-        foreach (['eekes_form_builder.forms.list', 'eekes_form_builder.forms.edit_form.builder', 'eekes_form_builder.forms.edit_form.notifications', 'eekes_form_builder.forms.edit_form.submissions', 'eekes_form_builder.show_submission', 'single_eekes_form_selection'] as $expected) {
+        foreach (['eekes_form_builder.forms.list', 'eekes_form_builder.forms_list', 'eekes_form_builder.submissions.list', 'eekes_form_builder.submissions.spam', 'eekes_form_submission_overview', 'eekes_form_spam_overview', 'eekes_form_builder.forms.edit_form.builder', 'eekes_form_builder.forms.edit_form.notifications', 'eekes_form_builder.forms.edit_form.submissions', 'eekes_form_builder.show_submission', 'single_eekes_form_selection'] as $expected) {
             self::assertStringContainsString($expected, $config);
         }
     }
@@ -431,10 +480,11 @@ final class AdminApiTest extends FunctionalTestCase
      */
     /**
      * @param array<string, null|bool|float|int|string> $context
+     * @param null|list<SubmittedValue> $values the answers; an e-mail address by default
      */
-    private function storeSubmission(Form $form, string $email = 'jane@example.com', bool $withFile = false, array $context = []): string
+    private function storeSubmission(Form $form, string $email = 'jane@example.com', bool $withFile = false, array $context = [], string $locale = 'en', ?array $values = null, ?string $createdAt = null): string
     {
-        $values = [new SubmittedValue('email', 'E-mail', 'email', $email, $email, true)];
+        $values ??= [new SubmittedValue('email', 'E-mail', 'email', $email, $email, true)];
         $path = '';
 
         if ($withFile) {
@@ -445,8 +495,13 @@ final class AdminApiTest extends FunctionalTestCase
             $values[] = new SubmittedValue('cv', 'CV', 'file', ['cv.pdf'], 'cv.pdf', files: [new StoredFile(substr($path, \strlen($directory) + 1), 'cv.pdf', 'application/pdf', 4)]);
         }
 
-        $submission = new Submission(self::entityManager()->getReference(Form::class, $form->id) ?? $form, 'en', $values);
+        $submission = new Submission(self::entityManager()->getReference(Form::class, $form->id) ?? $form, $locale, $values);
         $submission->setContext($context);
+
+        if ($createdAt !== null) {
+            $submission->createdAt = new \DateTimeImmutable($createdAt);
+        }
+
         self::entityManager()->persist($submission);
         self::entityManager()->flush();
         // Two submissions in the same second still sort newest first.

@@ -17,6 +17,8 @@ type Props = {|
     // It moved to the other list: spam to the submissions, or a submission to spam.
     onReleased: () => void,
     resourceKey: string,
+    // Opened from the overview of every form's submissions: say which form.
+    showForm: boolean,
 |};
 
 /**
@@ -31,6 +33,7 @@ class SubmissionOverlay extends React.Component<Props> {
         mayRelease: false,
         onReleased: () => {},
         resourceKey: 'eekes_form_submissions',
+        showForm: false,
     };
 
     // A plain reference: deep observability would turn the arrays into MobX arrays, which Array.isArray rejects.
@@ -96,7 +99,7 @@ class SubmissionOverlay extends React.Component<Props> {
     }
 
     render() {
-        const {onClose} = this.props;
+        const {onClose, showForm} = this.props;
         const {submission} = this;
 
         return (
@@ -116,6 +119,12 @@ class SubmissionOverlay extends React.Component<Props> {
                     {submission &&
                         <React.Fragment>
                             <dl className={styles.meta}>
+                                {showForm &&
+                                    <React.Fragment>
+                                        <dt>{translate('eekes_form_builder.form')}</dt>
+                                        <dd>{submission.formTitle}</dd>
+                                    </React.Fragment>
+                                }
                                 <dt>{translate('eekes_form_builder.submitted_at')}</dt>
                                 <dd>{this.renderDate(submission.createdAt)}</dd>
                                 <dt>{translate('eekes_form_builder.language')}</dt>

@@ -44,16 +44,22 @@ final class SpamController extends AbstractAdminController
     public function list(Request $request): Response
     {
         $formId = $request->query->getInt('formId');
-
-        if ($formId === 0) {
-            throw new BadRequestHttpException('The "formId" query parameter is required.');
-        }
-
         $page = max(1, $request->query->getInt('page', 1));
         $limit = max(1, min(500, $request->query->getInt('limit', 20)));
         $search = $request->query->getString('search') ?: null;
         $sortOrder = $request->query->getString('sortBy') === 'createdAt' ? $request->query->getString('sortOrder', 'desc') : 'desc';
         $locale = $request->query->getString('locale', 'en');
+
+        // Without a form: the spam of every form, under Form builder → Submissions → Spam.
+        if ($formId === 0) {
+            $criteria = SubmissionListFilter::criteria($request, $search, true);
+            $rows = array_map(
+                fn (Submission $submission): array => $this->submissionPresenter->overviewRow($submission, $locale),
+                $this->submissionRepository->findOverviewPage($criteria, $page, $limit, $sortOrder),
+            );
+
+            return $this->listResponse(Submission::SPAM_RESOURCE_KEY, $rows, $page, $limit, $this->submissionRepository->countOverview($criteria));
+        }
 
         $rows = array_map(
             fn (Submission $submission): array => $this->submissionPresenter->row($submission, $locale),

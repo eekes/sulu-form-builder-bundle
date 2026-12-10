@@ -31,6 +31,11 @@ final readonly class SubmissionPresenter
      */
     public const string LISTENER = 'listener';
 
+    /**
+     * The longest summary the overview of every submission shows.
+     */
+    public const int SUMMARY_LENGTH = 150;
+
     public function __construct(
         private TranslatorInterface $translator,
         private ?SpamCheckRegistry $spamCheckRegistry = null,
@@ -61,6 +66,50 @@ final readonly class SubmissionPresenter
         }
 
         return $row;
+    }
+
+    /**
+     * A row of the overview of every form's submissions (or spam): the form and a summary instead
+     * of a column per answer, since every form asks something else.
+     *
+     * @return array<string, mixed>
+     */
+    public function overviewRow(Submission $submission, string $locale): array
+    {
+        $row = [
+            'id' => $submission->id,
+            'createdAt' => $submission->createdAt->format(\DATE_ATOM),
+            'form' => $submission->form->title,
+            'summary' => self::summary($submission),
+            'locale' => $submission->locale,
+            'url' => $submission->url ?? '',
+        ];
+
+        if ($submission->isSpam()) {
+            $row += $this->spam($submission, $locale);
+        }
+
+        return $row;
+    }
+
+    /**
+     * What tells one submission from another at a glance: the answers the editor shows in the
+     * list of the form, or else the first few answers.
+     */
+    public static function summary(Submission $submission, int $maxLength = self::SUMMARY_LENGTH): string
+    {
+        $answers = array_values(array_filter(
+            $submission->values(),
+            static fn (SubmittedValue $value): bool => trim($value->display) !== '' && $value->files === [],
+        ));
+        $shown = array_values(array_filter($answers, static fn (SubmittedValue $value): bool => $value->showInList));
+        $parts = array_map(
+            static fn (SubmittedValue $value): string => trim((string) preg_replace('/\s+/', ' ', $value->display)),
+            $shown !== [] ? $shown : \array_slice($answers, 0, 3),
+        );
+        $summary = implode(' · ', $parts);
+
+        return mb_strlen($summary) > $maxLength ? rtrim(mb_substr($summary, 0, $maxLength - 1)).'…' : $summary;
     }
 
     /**

@@ -23,7 +23,8 @@ use Sulu\Component\Webspace\Manager\WebspaceManagerInterface;
 
 /**
  * "Form builder" in the main navigation - not "Forms", so it is never mistaken for Sulu's own form
- * bundle - and one tab per concern on a form instead of one long page:
+ * bundle - with two items: "Forms", and "Submissions", the submissions of every form in one list,
+ * with a tab for the spam of every form. One tab per concern on a form instead of one long page:
  *
  * - Builder: the steps and the 12-column grid of fields, each field edited in a modal
  * - Settings: title, key, what happens after sending, button labels
@@ -48,6 +49,14 @@ final class FormAdmin extends Admin
     public const string EDIT_FORM_SUBMISSIONS_VIEW = 'eekes_form_builder.forms.edit_form.submissions';
     public const string EDIT_FORM_SPAM_VIEW = 'eekes_form_builder.forms.edit_form.spam';
     public const string EDIT_FORM_ACTIVITY_VIEW = 'eekes_form_builder.forms.edit_form.activity';
+
+    /**
+     * Form builder → Submissions: the submissions of every form in one list, with a tab for the
+     * real ones and one for the spam.
+     */
+    public const string SUBMISSIONS_VIEW = 'eekes_form_builder.submissions';
+    public const string SUBMISSIONS_LIST_VIEW = 'eekes_form_builder.submissions.list';
+    public const string SUBMISSIONS_SPAM_VIEW = 'eekes_form_builder.submissions.spam';
 
     public const string BUILDER_FORM_KEY = 'eekes_form_builder';
     public const string SETTINGS_FORM_KEY = 'eekes_form_settings';
@@ -91,7 +100,16 @@ final class FormAdmin extends Admin
         $navigationItem = new NavigationItem('eekes_form_builder.forms');
         $navigationItem->setPosition($this->navigationPosition);
         $navigationItem->setIcon('su-list-check');
-        $navigationItem->setView(self::LIST_VIEW);
+
+        $forms = new NavigationItem('eekes_form_builder.forms_list');
+        $forms->setPosition(10);
+        $forms->setView(self::LIST_VIEW);
+        $navigationItem->addChild($forms);
+
+        $submissions = new NavigationItem('eekes_form_builder.submissions');
+        $submissions->setPosition(20);
+        $submissions->setView(self::SUBMISSIONS_VIEW);
+        $navigationItem->addChild($submissions);
 
         $navigationItemCollection->add($navigationItem);
     }
@@ -252,6 +270,26 @@ final class FormAdmin extends Admin
 
         $viewCollection->add($submissionsView->setParent(self::EDIT_FORM_VIEW));
 
+        $viewCollection->add($this->viewBuilderFactory->createTabViewBuilder(self::SUBMISSIONS_VIEW, '/form-submissions'));
+
+        $overview = $this->viewBuilderFactory->createListViewBuilder(self::SUBMISSIONS_LIST_VIEW, '/submissions')
+            ->setResourceKey(Submission::RESOURCE_KEY)
+            ->setListKey(Submission::OVERVIEW_LIST_KEY)
+            ->setTabTitle('eekes_form_builder.submissions')
+            ->setTabPriority(1024)
+            ->addListAdapters(['table'])
+            ->addItemActions([new ListItemAction(self::SHOW_SUBMISSION_ITEM_ACTION, [
+                'mayMarkAsSpam' => $mayEdit && $this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::EDIT),
+                'showForm' => true,
+            ])])
+            ->addToolbarActions($mayDelete ? [new ToolbarAction('sulu_admin.delete')] : []);
+
+        if (!$mayDelete) {
+            $overview->disableSelection();
+        }
+
+        $viewCollection->add($overview->setParent(self::SUBMISSIONS_VIEW));
+
         if ($this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::VIEW)) {
             $mayDeleteSpam = $this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::DELETE);
             $spamView = $this->viewBuilderFactory->createListViewBuilder(self::EDIT_FORM_SPAM_VIEW, '/spam')
@@ -272,6 +310,24 @@ final class FormAdmin extends Admin
             }
 
             $viewCollection->add($spamView->setParent(self::EDIT_FORM_VIEW));
+
+            $spamOverview = $this->viewBuilderFactory->createListViewBuilder(self::SUBMISSIONS_SPAM_VIEW, '/spam')
+                ->setResourceKey(Submission::SPAM_RESOURCE_KEY)
+                ->setListKey(Submission::SPAM_OVERVIEW_LIST_KEY)
+                ->setTabTitle('eekes_form_builder.spam')
+                ->setTabPriority(1000)
+                ->addListAdapters(['table'])
+                ->addItemActions([new ListItemAction(self::SHOW_SUBMISSION_ITEM_ACTION, [
+                    'mayRelease' => $this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::EDIT),
+                    'showForm' => true,
+                ])])
+                ->addToolbarActions($mayDeleteSpam ? [new ToolbarAction('sulu_admin.delete')] : []);
+
+            if (!$mayDeleteSpam) {
+                $spamOverview->disableSelection();
+            }
+
+            $viewCollection->add($spamOverview->setParent(self::SUBMISSIONS_VIEW));
         }
 
         if ($this->activityViewBuilderFactory !== null && $this->activityViewBuilderFactory->hasActivityListPermission()) {

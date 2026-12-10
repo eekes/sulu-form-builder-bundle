@@ -117,7 +117,7 @@
     "eekes_form_builder.field.show_in_list_label": "Show in the list of submissions",
     "eekes_form_builder.field.show_in_list_info": "The other answers are one click away in the column settings.",
     "eekes_form_builder.field.key": "Key",
-    "eekes_form_builder.field.key_info": "Used in e-mails as %placeholder:key% and by developers. Leave empty to derive it from the label.",
+    "eekes_form_builder.field.key_info": "The name of the answer in placeholders (%placeholder:key%) in e-mails and integrations, and in what webhooks and developers receive. Leave empty to derive it from the label.",
     "eekes_form_builder.field.advanced": "Advanced",
     "eekes_form_builder.field.validation": "Validation",
     "eekes_form_builder.field.min_length": "Minimum length",
@@ -359,5 +359,8 @@
     "eekes_form_builder.spam_reason.by_hand": "An editor moved it to spam.",
     "eekes_form_builder.spam_reason.by_hand_by": "By {name}.",
     "eekes_form_builder.not_spam_info": "\"Not spam\" moves it to the submissions and sends its e-mails and integrations now.",
-    "eekes_form_builder.not_spam_by_hand_info": "\"Not spam\" moves it back to the submissions. Its e-mails and integrations ran when it came in and are not repeated."
+    "eekes_form_builder.not_spam_by_hand_info": "\"Not spam\" moves it back to the submissions. Its e-mails and integrations ran when it came in and are not repeated.",
+    "eekes_form_builder.forms_list": "Forms",
+    "eekes_form_builder.form": "Form",
+    "eekes_form_builder.summary": "Summary"
 }

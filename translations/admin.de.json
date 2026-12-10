@@ -117,7 +117,7 @@
     "eekes_form_builder.field.show_in_list_label": "In der Liste der Einsendungen zeigen",
     "eekes_form_builder.field.show_in_list_info": "Die anderen Antworten sind einen Klick entfernt in den Spalteneinstellungen.",
     "eekes_form_builder.field.key": "Schlüssel",
-    "eekes_form_builder.field.key_info": "Wird in E-Mails als %placeholder:schluessel% und von Entwicklern verwendet. Leer lassen, um ihn aus der Bezeichnung abzuleiten.",
+    "eekes_form_builder.field.key_info": "Der Name der Antwort in Platzhaltern (%placeholder:schluessel%) in E-Mails und Integrationen und in dem, was Webhooks und Entwickler erhalten. Leer lassen, um ihn aus der Bezeichnung abzuleiten.",
     "eekes_form_builder.field.advanced": "Erweitert",
     "eekes_form_builder.field.validation": "Validierung",
     "eekes_form_builder.field.min_length": "Mindestlänge",
@@ -359,5 +359,8 @@
     "eekes_form_builder.spam_reason.by_hand": "Ein Redakteur hat sie in den Spam verschoben.",
     "eekes_form_builder.spam_reason.by_hand_by": "Von {name}.",
     "eekes_form_builder.not_spam_info": "„Kein Spam“ verschiebt sie zu den Einsendungen und sendet jetzt ihre E-Mails und Integrationen.",
-    "eekes_form_builder.not_spam_by_hand_info": "„Kein Spam“ verschiebt sie zurück zu den Einsendungen. Ihre E-Mails und Integrationen liefen beim Eingang und werden nicht wiederholt."
+    "eekes_form_builder.not_spam_by_hand_info": "„Kein Spam“ verschiebt sie zurück zu den Einsendungen. Ihre E-Mails und Integrationen liefen beim Eingang und werden nicht wiederholt.",
+    "eekes_form_builder.forms_list": "Formulare",
+    "eekes_form_builder.form": "Formular",
+    "eekes_form_builder.summary": "Zusammenfassung"
 }

@@ -29,12 +29,23 @@ class Submission
     final public const string LIST_KEY = 'eekes_form_submissions';
 
     /**
+     * The list of the real submissions of every form, under Form builder → Submissions. Same
+     * resource as the submissions of one form.
+     */
+    final public const string OVERVIEW_LIST_KEY = 'eekes_form_submission_overview';
+
+    /**
      * Blocked submissions are their own resource in the admin, with their own permissions: they
      * hold what a bot - or a person caught by mistake - sent, and the request it came with.
      */
     final public const string SPAM_RESOURCE_KEY = 'eekes_form_spam';
     final public const string SPAM_LIST_KEY = 'eekes_form_spam';
     final public const string SPAM_SECURITY_CONTEXT = 'sulu.form_builder.spam';
+
+    /**
+     * The blocked submissions of every form, under Form builder → Submissions → Spam.
+     */
+    final public const string SPAM_OVERVIEW_LIST_KEY = 'eekes_form_spam_overview';
 
     /**
      * The "spam check" of a submission an editor moved to spam by hand.

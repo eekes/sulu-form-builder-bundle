@@ -63,6 +63,57 @@ class SubmissionRepository extends ServiceEntityRepository
         return $result;
     }
 
+    /**
+     * One page of the submissions of every form - the real ones, or the blocked ones when the
+     * criteria ask for spam - newest first unless asked otherwise, with their form loaded along.
+     *
+     * @return list<Submission>
+     */
+    public function findOverviewPage(SubmissionCriteria $criteria, int $page, int $limit, string $sortOrder = 'desc'): array
+    {
+        $direction = strtolower($sortOrder) === 'asc' ? 'ASC' : 'DESC';
+
+        /** @var list<Submission> $result */
+        $result = $this->overviewQuery($criteria)
+            ->addSelect('form')
+            ->orderBy('submission.createdAt', $direction)
+            ->addOrderBy('submission.id', $direction)
+            ->setFirstResult(max(0, $page - 1) * $limit)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return $result;
+    }
+
+    public function countOverview(SubmissionCriteria $criteria): int
+    {
+        return (int) $this->overviewQuery($criteria)
+            ->select('COUNT(submission.id)')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * The languages submissions came in - the real ones, or with $spam the blocked ones - for the
+     * filter of the overview.
+     *
+     * @return list<string>
+     */
+    public function locales(bool $spam = false): array
+    {
+        /** @var list<array{locale: string}> $rows */
+        $rows = $this->createQueryBuilder('submission')
+            ->select('DISTINCT submission.locale AS locale')
+            ->where('submission.spam = :spam')
+            ->setParameter('spam', $spam)
+            ->orderBy('submission.locale')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, 'locale');
+    }
+
     public function countForForm(int $formId, ?string $search = null, bool $spam = false): int
     {
         return (int) $this->pageQuery($formId, $search, $spam)
@@ -178,6 +229,38 @@ class SubmissionRepository extends ServiceEntityRepository
         sort($keys);
 
         return $keys;
+    }
+
+    private function overviewQuery(SubmissionCriteria $criteria): QueryBuilder
+    {
+        $queryBuilder = $this->createQueryBuilder('submission')
+            ->innerJoin('submission.form', 'form')
+            ->where('submission.spam = :spam')
+            ->setParameter('spam', $criteria->spam);
+
+        if ($criteria->formIds !== []) {
+            $queryBuilder->andWhere('form.id IN (:formIds)')->setParameter('formIds', $criteria->formIds);
+        }
+
+        if ($criteria->locales !== []) {
+            $queryBuilder->andWhere('submission.locale IN (:locales)')->setParameter('locales', $criteria->locales);
+        }
+
+        if ($criteria->from !== null) {
+            $queryBuilder->andWhere('submission.createdAt >= :from')->setParameter('from', $criteria->from);
+        }
+
+        if ($criteria->to !== null) {
+            $queryBuilder->andWhere('submission.createdAt <= :to')->setParameter('to', $criteria->to);
+        }
+
+        if ($criteria->search !== null && trim($criteria->search) !== '') {
+            $queryBuilder
+                ->andWhere('submission.searchText LIKE :search')
+                ->setParameter('search', '%'.addcslashes(mb_strtolower(trim($criteria->search)), '%_').'%');
+        }
+
+        return $queryBuilder;
     }
 
     private function pageQuery(int $formId, ?string $search, bool $spam = false): QueryBuilder

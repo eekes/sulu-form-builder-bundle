@@ -41,6 +41,17 @@ class FormRepository extends ServiceEntityRepository
         return $this->find($id);
     }
 
+    /**
+     * @return list<Form>
+     */
+    public function findAllByTitle(): array
+    {
+        /** @var list<Form> $forms */
+        $forms = $this->findBy([], ['title' => 'ASC', 'id' => 'ASC']);
+
+        return $forms;
+    }
+
     public function findByKey(string $key): ?Form
     {
         return $this->findOneBy(['key' => $key]);

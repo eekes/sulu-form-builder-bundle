@@ -117,7 +117,7 @@
     "eekes_form_builder.field.show_in_list_label": "Tonen in de lijst van inzendingen",
     "eekes_form_builder.field.show_in_list_info": "De andere antwoorden staan één klik verder in de kolominstellingen.",
     "eekes_form_builder.field.key": "Sleutel",
-    "eekes_form_builder.field.key_info": "Gebruikt in e-mails als %placeholder:sleutel% en door developers. Laat leeg om hem van het label af te leiden.",
+    "eekes_form_builder.field.key_info": "De naam van het antwoord in placeholders (%placeholder:sleutel%) in e-mails en integraties, en in wat webhooks en developers ontvangen. Laat leeg om hem van het label af te leiden.",
     "eekes_form_builder.field.advanced": "Geavanceerd",
     "eekes_form_builder.field.validation": "Validatie",
     "eekes_form_builder.field.min_length": "Minimale lengte",
@@ -359,5 +359,8 @@
     "eekes_form_builder.spam_reason.by_hand": "Een redacteur verplaatste ze naar spam.",
     "eekes_form_builder.spam_reason.by_hand_by": "Door {name}.",
     "eekes_form_builder.not_spam_info": "\"Geen spam\" verplaatst ze naar de inzendingen en verstuurt nu haar e-mails en integraties.",
-    "eekes_form_builder.not_spam_by_hand_info": "\"Geen spam\" zet ze terug bij de inzendingen. Haar e-mails en integraties liepen al toen ze binnenkwam en worden niet herhaald."
+    "eekes_form_builder.not_spam_by_hand_info": "\"Geen spam\" zet ze terug bij de inzendingen. Haar e-mails en integraties liepen al toen ze binnenkwam en worden niet herhaald.",
+    "eekes_form_builder.forms_list": "Formulieren",
+    "eekes_form_builder.form": "Formulier",
+    "eekes_form_builder.summary": "Samenvatting"
 }
