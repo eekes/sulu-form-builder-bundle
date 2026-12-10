@@ -11,6 +11,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Application\Integration;
 final readonly class TargetField
 {
     public const string TYPE_TEXT = 'text';
+    public const string TYPE_TEXTAREA = 'textarea';
     public const string TYPE_EMAIL = 'email';
     public const string TYPE_PHONE = 'phone';
     public const string TYPE_BOOLEAN = 'boolean';
@@ -18,7 +19,8 @@ final readonly class TargetField
 
     /**
      * @param string $label translation key in the "admin" domain, or literal text
-     * @param string $type a hint for the editor (which answers fit), not enforced
+     * @param string $type a hint for the editor (which answers fit), not enforced; a fixed value
+     *                     for TYPE_TEXTAREA is typed in a multi-line field
      * @param bool $hasMode whether the editor picks a mapping mode for it, when the action has
      *                      modes; off for a key like an e-mail address that is never "appended"
      */

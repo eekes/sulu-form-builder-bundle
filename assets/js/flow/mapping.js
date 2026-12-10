@@ -126,3 +126,27 @@ export function withDynamicFields<T: {key: string}>(declared: Array<T>, dynamic:
         return true;
     }));
 }
+
+/**
+ * Pre-fills the mapping: a target gets the answer with the same key, otherwise an e-mail target
+ * the first e-mail field and a multi-line target the form's only textarea.
+ */
+export function suggestMapping(
+    targets: Array<{key: string, type: string}>,
+    formFields: Array<{key: string, type: string}>
+): Mapping {
+    const mapping = {};
+    const textareas = formFields.filter((field) => field.type === 'textarea');
+
+    targets.forEach((target) => {
+        const match = formFields.find((field) => field.key === target.key)
+            || (target.type === 'email' ? formFields.find((field) => field.type === 'email') : null)
+            || (target.type === 'textarea' && textareas.length === 1 ? textareas[0] : null);
+
+        if (match) {
+            mapping[target.key] = {source: 'field', field: match.key};
+        }
+    });
+
+    return mapping;
+}

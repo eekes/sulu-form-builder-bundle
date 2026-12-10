@@ -20,6 +20,7 @@ import {
     setMode,
     setSource,
     sourceOf,
+    suggestMapping,
     toTargetKey,
     withDynamicFields,
 } from './mapping';
@@ -181,28 +182,10 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
             }
         });
 
-        this.change({integration, action: actionKey, settings, mapping: this.suggestMapping(flowAction)});
+        this.change({integration, action: actionKey, settings, mapping: suggestMapping(flowAction ? flowAction.fields : [], this.formFields)});
         this.loadDynamicOptions(integration, actionKey);
         this.loadDynamicFields(integration, actionKey, settings);
     };
-
-    /**
-     * Pre-fills the mapping by matching keys and e-mail fields, so most flows only need a glance.
-     */
-    suggestMapping(flowAction: ?IntegrationAction): Mapping {
-        const mapping = {};
-
-        (flowAction ? flowAction.fields : []).forEach((target) => {
-            const match = this.formFields.find((field) => field.key === target.key)
-                || (target.type === 'email' ? this.formFields.find((field) => field.type === 'email') : null);
-
-            if (match) {
-                mapping[target.key] = {source: 'field', field: match.key};
-            }
-        });
-
-        return mapping;
-    }
 
     handleSettingChange = (key: string, settingValue: mixed) => {
         const value = this.value;
@@ -294,7 +277,7 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
         );
     }
 
-    renderMappingRow(target: string, label: string, required: boolean, help: ?string, removable: boolean, hasMode: boolean = true) {
+    renderMappingRow(target: string, label: string, required: boolean, help: ?string, removable: boolean, hasMode: boolean = true, type: string = 'text') {
         const {mapping} = this.value;
         const source = sourceOf(mapping, target);
         const entry = mapping[target];
@@ -320,7 +303,14 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
                         ))}
                         <SingleSelect.Option value={FIXED_VALUE}>{translate('eekes_form_builder.fixed_value')}</SingleSelect.Option>
                     </SingleSelect>
-                    {source === FIXED_VALUE &&
+                    {source === FIXED_VALUE && type === 'textarea' &&
+                        <TextArea
+                            onChange={(text) => this.handleFixedValueChange(target, text)}
+                            placeholder={translate('eekes_form_builder.fixed_value_info', {placeholder: '{{ email }}'})}
+                            value={entry && entry.value ? entry.value : ''}
+                        />
+                    }
+                    {source === FIXED_VALUE && type !== 'textarea' &&
                         <Input
                             onChange={(text) => this.handleFixedValueChange(target, text)}
                             placeholder={translate('eekes_form_builder.fixed_value_info', {placeholder: '{{ email }}'})}
@@ -428,7 +418,7 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
                         <p className={styles.help}>{translate('eekes_form_builder.mapping_info')}</p>
                         <table className={styles.mapping}>
                             <tbody>
-                                {targets.map((target) => this.renderMappingRow(target.key, target.label, target.required, target.help, false, target.hasMode !== false))}
+                                {targets.map((target) => this.renderMappingRow(target.key, target.label, target.required, target.help, false, target.hasMode !== false, target.type))}
                                 {customTargets(value.mapping, targets.map((target) => target.key)).map((target) => this.renderMappingRow(target, target, false, null, true))}
                             </tbody>
                         </table>

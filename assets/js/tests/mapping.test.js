@@ -1,5 +1,5 @@
 // @flow
-import {FIXED_VALUE, NOT_MAPPED, customTargets, missingRequired, modeOf, removeTarget, setFixedValue, setMode, setSource, sourceOf, toTargetKey, withDynamicFields} from '../flow/mapping';
+import {FIXED_VALUE, NOT_MAPPED, customTargets, missingRequired, modeOf, removeTarget, setFixedValue, setMode, setSource, sourceOf, suggestMapping, toTargetKey, withDynamicFields} from '../flow/mapping';
 
 test('A target is filled from an answer, a fixed value, or not at all', () => {
     let mapping = setSource({}, 'email', 'email_field');
@@ -78,5 +78,25 @@ describe('the mode of a mapping', () => {
         expect(modeOf({x: {source: 'field', field: 'a', mode: 'gone'}}, 'x', modes)).toBe('overwrite');
         expect(modeOf({x: {source: 'field', field: 'a'}}, 'x', [])).toBeNull();
         expect(setMode({}, 'x', 'append', modes)).toEqual({});
+    });
+});
+
+describe('the suggested mapping', () => {
+    const fields = [{key: 'name', type: 'text'}, {key: 'mail', type: 'email'}, {key: 'message', type: 'textarea'}];
+
+    test('matches keys first, then an e-mail field and the only textarea', () => {
+        const targets = [{key: 'name', type: 'text'}, {key: 'email', type: 'email'}, {key: 'summary', type: 'textarea'}, {key: 'company', type: 'text'}];
+
+        expect(suggestMapping(targets, fields)).toEqual({
+            name: {source: 'field', field: 'name'},
+            email: {source: 'field', field: 'mail'},
+            summary: {source: 'field', field: 'message'},
+        });
+    });
+
+    test('does not guess between several textareas', () => {
+        const withTwo = fields.concat([{key: 'remarks', type: 'textarea'}]);
+
+        expect(suggestMapping([{key: 'summary', type: 'textarea'}], withTwo)).toEqual({});
     });
 });
