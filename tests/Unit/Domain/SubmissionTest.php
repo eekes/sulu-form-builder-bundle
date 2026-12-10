@@ -86,6 +86,36 @@ final class SubmissionTest extends TestCase
         self::assertSame(['sales', 'support'], $values['topics']);
     }
 
+    public function testMovedToSpamByHandItKeepsItsFilesAndComesBackAsItWas(): void
+    {
+        $submission = $this->submission();
+        $submission->markAsSpamByHand('Jane Doe');
+
+        self::assertTrue($submission->isSpam());
+        self::assertTrue($submission->isMarkedAsSpamByHand());
+        self::assertSame(Submission::SPAM_CHECK_BY_HAND, $submission->spamCheck());
+        self::assertSame('Jane Doe', $submission->spamReason(), 'Who did it.');
+        self::assertCount(1, $submission->files());
+
+        $submission->unmarkAsSpam();
+
+        self::assertFalse($submission->isSpam());
+        self::assertFalse($submission->isMarkedAsSpamByHand());
+        self::assertNull($submission->spamCheck());
+        self::assertNull($submission->spamReason());
+    }
+
+    public function testCaughtByACheckIsNotMarkedByHand(): void
+    {
+        $submission = $this->submission();
+        $submission->markAsSpam('honeypot', 'Filled in.');
+
+        self::assertFalse($submission->isMarkedAsSpamByHand());
+
+        $submission->release();
+        self::assertSame('honeypot', $submission->spamCheck(), 'Released, why it was caught stays readable.');
+    }
+
     private function submission(): Submission
     {
         return new Submission(new Form('contact', 'Contact'), 'en', [

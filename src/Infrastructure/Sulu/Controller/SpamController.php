@@ -6,6 +6,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller;
 
 use Eekes\Sulu\FormBuilderBundle\Application\Definition\FormDefinitionProvider;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\SubmissionProcessor;
+use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Admin\SubmissionPresenter;
@@ -15,8 +16,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * The submissions a spam check caught, per form: read them, delete them, or release one that a
- * person sent after all. Guarded by a security context of its own (view, edit to release, delete),
+ * The submissions a spam check caught or an editor moved here, per form: read them, delete them,
+ * or release one that a person sent after all. Guarded by a security context of its own (view, edit to release, delete),
  * because what they hold - answers and the request they came with - is not for everybody who
  * edits forms.
  */
@@ -30,6 +31,7 @@ final class SpamController extends AbstractAdminController
         private readonly SubmissionPresenter $submissionPresenter,
         private readonly SubmissionProcessor $submissionProcessor,
         private readonly FormDefinitionProvider $formDefinitionProvider,
+        private readonly ?UploadStorageInterface $uploadStorage = null,
     ) {
     }
 
@@ -64,7 +66,7 @@ final class SpamController extends AbstractAdminController
     #[Route(path: '/form-spam/{id}', name: self::DETAIL_ROUTE, requirements: ['id' => '\d+'], methods: ['GET'])]
     public function get(int $id, Request $request): Response
     {
-        // A blocked submission never keeps files, so there is nothing to link to.
+        // A caught submission never keeps files; one moved here by hand lists them without a link.
         return $this->json($this->submissionPresenter->detail($this->load($id), $request->query->getString('locale', 'en'), static fn (): string => ''));
     }
 
@@ -80,7 +82,7 @@ final class SpamController extends AbstractAdminController
 
         $submission = $this->load($id);
 
-        if ($submission->values() === []) {
+        if ($submission->values() === [] && !$submission->isMarkedAsSpamByHand()) {
             throw new BadRequestHttpException('This blocked submission was stored without its answers, so there is nothing to release.');
         }
 
@@ -95,7 +97,7 @@ final class SpamController extends AbstractAdminController
     #[Route(path: '/form-spam/{id}', name: 'eekes_form_builder.delete_spam_submission', requirements: ['id' => '\d+'], methods: ['DELETE'])]
     public function delete(int $id): Response
     {
-        $this->submissionRepository->remove($this->load($id));
+        $this->remove($this->load($id));
 
         return $this->noContent();
     }
@@ -105,11 +107,23 @@ final class SpamController extends AbstractAdminController
     {
         foreach ($this->submissionRepository->findByIds(self::ids($request)) as $submission) {
             if ($submission->isSpam()) {
-                $this->submissionRepository->remove($submission);
+                $this->remove($submission);
             }
         }
 
         return $this->noContent();
+    }
+
+    /**
+     * With its files: one moved here by hand still has them.
+     */
+    private function remove(Submission $submission): void
+    {
+        foreach ($submission->files() as $file) {
+            $this->uploadStorage?->delete($file);
+        }
+
+        $this->submissionRepository->remove($submission);
     }
 
     /**

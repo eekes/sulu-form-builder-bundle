@@ -196,3 +196,11 @@ $link: #52b6ca;
     border: 1px solid $border;
     background: #f3f4f6;
 }
+
+.notice {
+    margin: 0 0 20px;
+    padding: 10px 14px;
+    border-left: 3px solid $link;
+    background: #f0f8fa;
+    font-size: 12px;
+}

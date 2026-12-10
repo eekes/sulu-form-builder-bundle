@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Eekes\Sulu\FormBuilderBundle\Tests\Functional;
 
+use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\SubmittedValue;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 #[CoversNothing]
 final class PruneSpamCommandTest extends FunctionalTestCase
@@ -33,6 +36,31 @@ final class PruneSpamCommandTest extends FunctionalTestCase
         $tester->execute(['--days' => '1']);
         self::assertSame(1, $this->remaining());
         self::assertFalse(self::submissions()[0]->isSpam());
+    }
+
+    public function testSpamMovedThereByHandGoesWithItsFiles(): void
+    {
+        $form = self::createContactForm();
+        $path = tempnam(sys_get_temp_dir(), 'cv');
+        self::assertIsString($path);
+        file_put_contents($path, '%PDF-1.4 test');
+        $storage = self::service(UploadStorageInterface::class);
+        $file = $storage->store(new UploadedFile($path, 'cv.pdf', 'application/pdf', null, true));
+
+        $submission = new Submission(self::entityManager()->getReference(Form::class, $form->id) ?? $form, 'en', [
+            new SubmittedValue('cv', 'CV', 'file', ['cv.pdf'], 'cv.pdf', files: [$file]),
+        ]);
+        $submission->createdAt = new \DateTimeImmutable('-40 days');
+        $submission->markAsSpamByHand('Jane');
+        self::entityManager()->persist($submission);
+        self::entityManager()->flush();
+
+        $this->tester()->execute(['--dry-run' => true]);
+        self::assertFileExists($storage->absolutePath($file), 'A dry run touches nothing.');
+
+        $this->tester()->execute([]);
+        self::assertSame(0, $this->remaining());
+        self::assertFileDoesNotExist($storage->absolutePath($file));
     }
 
     public function testDaysMustBeAWholeNumber(): void

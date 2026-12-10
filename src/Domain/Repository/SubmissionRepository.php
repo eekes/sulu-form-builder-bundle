@@ -103,7 +103,29 @@ class SubmissionRepository extends ServiceEntityRepository
     }
 
     /**
-     * Deletes blocked submissions older than a moment. They never keep files.
+     * The spam older than a moment that an editor moved there by hand: unlike a caught submission
+     * it can have files, to be deleted before deleteSpamOlderThan() removes the rows.
+     *
+     * @return iterable<Submission>
+     */
+    public function findMarkedAsSpamByHandOlderThan(\DateTimeImmutable $before): iterable
+    {
+        /** @var iterable<Submission> $submissions */
+        $submissions = $this->createQueryBuilder('submission')
+            ->where('submission.spam = true')
+            ->andWhere('submission.spamCheck = :byHand')
+            ->andWhere('submission.createdAt < :before')
+            ->setParameter('byHand', Submission::SPAM_CHECK_BY_HAND)
+            ->setParameter('before', $before)
+            ->getQuery()
+            ->toIterable();
+
+        return $submissions;
+    }
+
+    /**
+     * Deletes blocked submissions older than a moment. A caught one never keeps files; delete those
+     * of findMarkedAsSpamByHandOlderThan() first.
      *
      * @return int how many there were
      */

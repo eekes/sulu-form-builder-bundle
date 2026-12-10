@@ -353,5 +353,11 @@
     "eekes_form_builder.placeholder.form_title": "Titre du formulaire",
     "eekes_form_builder.placeholder.url": "URL de la page",
     "eekes_form_builder.placeholder.date": "Date et heure",
-    "eekes_form_builder.placeholder.locale": "Langue"
+    "eekes_form_builder.placeholder.locale": "Langue",
+    "eekes_form_builder.mark_as_spam": "Déplacer vers le spam",
+    "eekes_form_builder.spam_check.by_hand": "Déplacée vers le spam à la main",
+    "eekes_form_builder.spam_reason.by_hand": "Un rédacteur l’a déplacée vers le spam.",
+    "eekes_form_builder.spam_reason.by_hand_by": "Par {name}.",
+    "eekes_form_builder.not_spam_info": "« Pas un spam » la déplace vers les soumissions et envoie maintenant ses e-mails et intégrations.",
+    "eekes_form_builder.not_spam_by_hand_info": "« Pas un spam » la remet parmi les soumissions. Ses e-mails et intégrations ont été exécutés à son arrivée et ne sont pas répétés."
 }

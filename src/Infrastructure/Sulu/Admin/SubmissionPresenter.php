@@ -101,8 +101,9 @@ final readonly class SubmissionPresenter
 
         if ($submission->isSpam()) {
             $detail += $this->spam($submission, $locale);
-            // Without the answers there is nothing a release could send.
-            $detail['releasable'] = $submission->values() !== [];
+            $detail['markedByHand'] = $submission->isMarkedAsSpamByHand();
+            // Without the answers there is nothing a release could send; one moved here by hand only moves back.
+            $detail['releasable'] = $submission->values() !== [] || $submission->isMarkedAsSpamByHand();
         }
 
         return $detail;
@@ -137,6 +138,10 @@ final readonly class SubmissionPresenter
             return $this->translator->trans($metadata->title, [], 'admin', $locale);
         }
 
+        if ($check === Submission::SPAM_CHECK_BY_HAND) {
+            return $this->translator->trans('eekes_form_builder.spam_check.by_hand', [], 'admin', $locale);
+        }
+
         return $check === self::LISTENER || $check === null
             ? $this->translator->trans('eekes_form_builder.spam_check.listener', [], 'admin', $locale)
             : $check;
@@ -147,9 +152,13 @@ final readonly class SubmissionPresenter
      */
     private function spam(Submission $submission, string $locale): array
     {
+        $byHand = $submission->isMarkedAsSpamByHand();
+
         return [
             'spamCheck' => $this->checkTitle($submission->spamCheck(), $locale),
-            'spamReason' => $submission->spamReason(),
+            'spamReason' => $byHand
+                ? $this->translator->trans($submission->spamReason() !== null ? 'eekes_form_builder.spam_reason.by_hand_by' : 'eekes_form_builder.spam_reason.by_hand', ['{name}' => $submission->spamReason()], 'admin', $locale)
+                : $submission->spamReason(),
             'spamScore' => $submission->spamScore(),
             'ipAddress' => $submission->ipAddress,
             'userAgent' => $submission->userAgent,

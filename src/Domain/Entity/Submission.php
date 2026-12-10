@@ -36,6 +36,11 @@ class Submission
     final public const string SPAM_LIST_KEY = 'eekes_form_spam';
     final public const string SPAM_SECURITY_CONTEXT = 'sulu.form_builder.spam';
 
+    /**
+     * The "spam check" of a submission an editor moved to spam by hand.
+     */
+    final public const string SPAM_CHECK_BY_HAND = 'by_hand';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -89,7 +94,8 @@ class Submission
     private bool $spam = false;
 
     /**
-     * The key of the spam check that caught it, or "listener" for a SubmissionValidatedEvent listener.
+     * The key of the spam check that caught it, "listener" for a SubmissionValidatedEvent listener,
+     * or SPAM_CHECK_BY_HAND for one an editor moved to spam.
      */
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $spamCheck = null;
@@ -274,6 +280,36 @@ class Submission
         $this->spamCheck = $check;
         $this->spamReason = $reason;
         $this->spamScore = $score;
+    }
+
+    /**
+     * An editor moved a real submission to spam. Unlike a caught one it keeps its files, and its
+     * notifications and flows have already run.
+     *
+     * @param ?string $by who did it, as the admin shows it
+     */
+    public function markAsSpamByHand(?string $by): void
+    {
+        $this->spam = true;
+        $this->spamCheck = self::SPAM_CHECK_BY_HAND;
+        $this->spamReason = $by;
+        $this->spamScore = null;
+    }
+
+    public function isMarkedAsSpamByHand(): bool
+    {
+        return $this->spam && $this->spamCheck === self::SPAM_CHECK_BY_HAND;
+    }
+
+    /**
+     * Back from spam after it was moved there by hand: as it was before.
+     */
+    public function unmarkAsSpam(): void
+    {
+        $this->spam = false;
+        $this->spamCheck = null;
+        $this->spamReason = null;
+        $this->spamScore = null;
     }
 
     /**

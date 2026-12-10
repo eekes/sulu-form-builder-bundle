@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Eekes\Sulu\FormBuilderBundle\Application\Command;
 
+use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -22,6 +23,7 @@ final class PruneSpamCommand extends Command
     public function __construct(
         private readonly SubmissionRepository $submissionRepository,
         private readonly int $retentionDays,
+        private readonly ?UploadStorageInterface $uploadStorage = null,
     ) {
         parent::__construct();
     }
@@ -53,7 +55,18 @@ final class PruneSpamCommand extends Command
         }
 
         $dryRun = (bool) $input->getOption('dry-run');
-        $count = $this->submissionRepository->deleteSpamOlderThan(new \DateTimeImmutable(\sprintf('-%d days', $days)), $dryRun);
+        $before = new \DateTimeImmutable(\sprintf('-%d days', $days));
+
+        // Moved to spam by hand, a submission keeps its files.
+        if (!$dryRun && $this->uploadStorage !== null) {
+            foreach ($this->submissionRepository->findMarkedAsSpamByHandOlderThan($before) as $submission) {
+                foreach ($submission->files() as $file) {
+                    $this->uploadStorage->delete($file);
+                }
+            }
+        }
+
+        $count = $this->submissionRepository->deleteSpamOlderThan($before, $dryRun);
 
         $io->success(\sprintf($dryRun ? '%d blocked submissions older than %d days would be deleted.' : 'Deleted %d blocked submissions older than %d days.', $count, $days));
 

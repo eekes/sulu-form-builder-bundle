@@ -88,7 +88,8 @@ return static function (ContainerConfigurator $container): void {
     $controller(IntegrationConnectionController::class)
         ->arg('$translator', service('translator'));
     $controller(IntegrationRunController::class);
-    $controller(SubmissionController::class);
+    $controller(SubmissionController::class)
+        ->arg('$securityChecker', service('sulu_security.security_checker'));
     $controller(SpamController::class);
     $controller(NotificationDeliveryController::class);
 };

@@ -11,6 +11,8 @@ use Eekes\Sulu\FormBuilderBundle\Application\Event\NotificationSendingEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Event\StepCompletedEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionCompletedEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionCreatedEvent;
+use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionMarkedAsSpamEvent;
+use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionUnmarkedAsSpamEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionValidatedEvent;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
@@ -70,6 +72,8 @@ final class EventRecorder
     #[AsEventListener(event: SubmissionCreatedEvent::class)]
     #[AsEventListener(event: NotificationSendingEvent::class)]
     #[AsEventListener(event: SubmissionCompletedEvent::class)]
+    #[AsEventListener(event: SubmissionMarkedAsSpamEvent::class)]
+    #[AsEventListener(event: SubmissionUnmarkedAsSpamEvent::class)]
     #[AsEventListener(event: IntegrationRunFinishedEvent::class)]
     public function __invoke(object $event): void
     {

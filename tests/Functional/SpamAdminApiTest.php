@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace Eekes\Sulu\FormBuilderBundle\Tests\Functional;
 
+use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionCreatedEvent;
+use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionMarkedAsSpamEvent;
+use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionUnmarkedAsSpamEvent;
+use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\StoredFile;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\SubmittedValue;
 use Eekes\Sulu\FormBuilderBundle\Tests\Double\Json;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
  * The spam protection in the admin: the switches in the settings of a form, the Spam tab, and
@@ -108,6 +114,70 @@ final class SpamAdminApiTest extends FunctionalTestCase
         self::assertResponseStatusCodeSame(404, 'Once released, it is no longer spam.');
     }
 
+    public function testAnEditorMovesASubmissionToSpamAndBackWithoutSendingItTwice(): void
+    {
+        // One kernel for every request, so the recorder sees their events.
+        $this->client->disableReboot();
+        $form = self::createContactForm();
+        self::createNotification($form, 'team@example.com');
+        self::createFlow($form, 'fake_crm', 'create_lead', ['email' => ['source' => 'field', 'field' => 'email']]);
+        $submission = $this->store($form, 'bot@example.com');
+
+        $this->request('POST', '/admin/api/form-submissions/'.$submission->id.'?action=spam&locale=en');
+        self::assertResponseIsSuccessful();
+
+        self::assertSame(0, $this->request('GET', '/admin/api/form-submissions?formId='.$form->id.'&locale=en&page=1&limit=10')->at('total'));
+        $spam = $this->request('GET', '/admin/api/form-spam?formId='.$form->id.'&locale=en&page=1&limit=10');
+        self::assertSame(1, $spam->at('total'));
+        self::assertSame('Moved to spam by hand', $spam->at('_embedded.'.Submission::SPAM_RESOURCE_KEY.'.0.spamCheck'));
+        self::assertStringStartsWith('By ', $spam->string('_embedded.'.Submission::SPAM_RESOURCE_KEY.'.0.spamReason'), 'Who did it.');
+
+        $detail = $this->request('GET', '/admin/api/form-spam/'.$submission->id.'?locale=en');
+        self::assertTrue($detail->at('markedByHand'));
+        self::assertTrue($detail->at('releasable'));
+        self::assertCount(1, self::recorder()->recorded(SubmissionMarkedAsSpamEvent::class));
+
+        $this->request('POST', '/admin/api/form-spam/'.$submission->id.'?action=release&locale=en');
+        self::assertResponseIsSuccessful();
+
+        self::entityManager()->clear();
+        $back = self::submissions();
+        self::assertCount(1, $back);
+        self::assertFalse($back[0]->isSpam());
+        self::assertNull($back[0]->spamCheck(), 'Back as it was.');
+        self::assertEmailCount(0, null, 'Its e-mails went out when it came in, not again.');
+        self::assertSame([], self::runs(), 'Nor its flows.');
+        self::assertCount(1, self::recorder()->recorded(SubmissionUnmarkedAsSpamEvent::class));
+        self::assertSame([], self::recorder()->recorded(SubmissionCreatedEvent::class));
+    }
+
+    public function testOnlyARealSubmissionIsMovedToSpam(): void
+    {
+        $spam = $this->store(self::createContactForm(), 'bot@example.com', spam: true);
+
+        $this->client->request('POST', '/admin/api/form-submissions/'.$spam->id.'?action=spam&locale=en');
+        self::assertResponseStatusCodeSame(404);
+
+        $this->client->request('POST', '/admin/api/form-submissions/'.$spam->id.'?action=delete&locale=en');
+        self::assertResponseStatusCodeSame(400);
+    }
+
+    public function testSpamMovedThereByHandIsDeletedWithItsFiles(): void
+    {
+        $form = self::createContactForm();
+        $file = $this->storedFile();
+        $submission = $this->store($form, 'bot@example.com', file: $file);
+        $path = self::service(UploadStorageInterface::class)->absolutePath($file);
+
+        $this->request('POST', '/admin/api/form-submissions/'.$submission->id.'?action=spam&locale=en');
+        self::assertFileExists($path, 'Kept while it is in spam, so moving it back loses nothing.');
+        self::assertSame('', $this->request('GET', '/admin/api/form-spam/'.$submission->id.'?locale=en')->at('values.1.files.0.url'), 'Listed, not handed out.');
+
+        $this->client->request('DELETE', '/admin/api/form-spam/'.$submission->id);
+        self::assertResponseStatusCodeSame(204);
+        self::assertFileDoesNotExist($path);
+    }
+
     public function testASubmissionStoredWithoutItsAnswersCannotBeReleased(): void
     {
         $spam = $this->store(self::createContactForm(), 'jane@example.com', spam: true, withAnswers: false);
@@ -141,9 +211,15 @@ final class SpamAdminApiTest extends FunctionalTestCase
         self::assertStringContainsString(Submission::SPAM_SECURITY_CONTEXT, $config);
     }
 
-    private function store(Form $form, string $email, bool $spam = false, bool $withAnswers = true): Submission
+    private function store(Form $form, string $email, bool $spam = false, bool $withAnswers = true, ?StoredFile $file = null): Submission
     {
-        $submission = new Submission(self::entityManager()->getReference(Form::class, $form->id) ?? $form, 'en', $withAnswers ? [new SubmittedValue('email', 'E-mail', 'email', $email, $email, true)] : []);
+        $values = $withAnswers ? [new SubmittedValue('email', 'E-mail', 'email', $email, $email, true)] : [];
+
+        if ($file !== null) {
+            $values[] = new SubmittedValue('cv', 'CV', 'file', [$file->originalName], $file->originalName, files: [$file]);
+        }
+
+        $submission = new Submission(self::entityManager()->getReference(Form::class, $form->id) ?? $form, 'en', $values);
 
         if ($spam) {
             $submission->markAsSpam('honeypot', 'The hidden honeypot field was filled in.');
@@ -155,6 +231,15 @@ final class SpamAdminApiTest extends FunctionalTestCase
         self::entityManager()->flush();
 
         return $submission;
+    }
+
+    private function storedFile(): StoredFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'cv');
+        self::assertIsString($path);
+        file_put_contents($path, '%PDF-1.4 test');
+
+        return self::service(UploadStorageInterface::class)->store(new UploadedFile($path, 'cv.pdf', 'application/pdf', null, true));
     }
 
     /**

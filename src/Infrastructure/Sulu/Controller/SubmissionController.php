@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller;
 
+use Eekes\Sulu\FormBuilderBundle\Application\Definition\FormDefinitionProvider;
+use Eekes\Sulu\FormBuilderBundle\Application\Submission\SubmissionProcessor;
 use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\IntegrationRun;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\NotificationDelivery;
@@ -15,10 +17,14 @@ use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Admin\IntegrationRunPresenter;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Admin\NotificationDeliveryPresenter;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Admin\SubmissionPresenter;
+use Sulu\Component\Security\Authentication\UserInterface;
+use Sulu\Component\Security\Authorization\PermissionTypes;
+use Sulu\Component\Security\Authorization\SecurityCheckerInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -42,6 +48,9 @@ final class SubmissionController extends AbstractAdminController
         private readonly SubmissionPresenter $submissionPresenter,
         private readonly ?NotificationDeliveryRepository $deliveryRepository = null,
         private readonly ?NotificationDeliveryPresenter $deliveryPresenter = null,
+        private readonly ?SubmissionProcessor $submissionProcessor = null,
+        private readonly ?FormDefinitionProvider $formDefinitionProvider = null,
+        private readonly ?SecurityCheckerInterface $securityChecker = null,
     ) {
     }
 
@@ -106,6 +115,35 @@ final class SubmissionController extends AbstractAdminController
         $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $file->originalName, $asciiName);
 
         return $response;
+    }
+
+    /**
+     * "Spam": an editor moves a submission that got through to the Spam tab. Takes editing the
+     * form and editing spam, the permission that moves it back.
+     */
+    #[Route(path: '/form-submissions/{id}', name: 'eekes_form_builder.post_submission_trigger', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function postTrigger(int $id, Request $request): Response
+    {
+        if ($request->query->getString('action') !== 'spam') {
+            throw new BadRequestHttpException(\sprintf('Unknown action "%s".', $request->query->getString('action')));
+        }
+
+        if ($this->securityChecker === null || !$this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::EDIT)) {
+            throw new AccessDeniedHttpException('Moving a submission to spam takes the permission to edit spam.');
+        }
+
+        if ($this->submissionProcessor === null || $this->formDefinitionProvider === null) {
+            throw new \LogicException('Moving a submission to spam needs the submission processor and the form definitions.');
+        }
+
+        $submission = $this->load($id);
+        $definition = $this->formDefinitionProvider->getById($submission->form->id, $submission->locale)
+            ?? throw self::notFound('form', $submission->form->id);
+        $user = $this->getUser();
+
+        $this->submissionProcessor->markAsSpam($definition, $submission, $user instanceof UserInterface ? $user->getFullName() : $user?->getUserIdentifier());
+
+        return $this->json(['id' => $id, 'spam' => true]);
     }
 
     #[Route(path: '/form-submissions/{id}', name: 'eekes_form_builder.delete_submission', requirements: ['id' => '\d+'], methods: ['DELETE'])]

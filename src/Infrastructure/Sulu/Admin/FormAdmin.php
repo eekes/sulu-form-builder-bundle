@@ -31,7 +31,8 @@ use Sulu\Component\Webspace\Manager\WebspaceManagerInterface;
  * - Integrations: flows that send submissions to other services (when any integration is enabled)
  * - Submissions: what visitors sent, every answer readable in a modal
  * - Spam: what a spam check caught, with why and where from; a person caught by mistake can be
- *   released (only with the permissions of the spam security context)
+ *   released, and a submission that got through can be moved there (only with the permissions of
+ *   the spam security context)
  * - Activity: who changed what
  */
 final class FormAdmin extends Admin
@@ -239,7 +240,10 @@ final class FormAdmin extends Admin
                 ->addListAdapters(['table'])
                 ->addRouterAttributesToListRequest(['id' => 'formId'])
                 ->addRouterAttributesToListMetadata(['id' => 'formId', 'locale' => 'locale'])
-                ->addItemActions([new ListItemAction(self::SHOW_SUBMISSION_ITEM_ACTION)])
+                ->addItemActions([new ListItemAction(self::SHOW_SUBMISSION_ITEM_ACTION, [
+                    // Moving it to spam takes the permission that moves it back as well.
+                    'mayMarkAsSpam' => $mayEdit && $this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::EDIT),
+                ])])
             ->addToolbarActions($mayDelete ? [new ToolbarAction('sulu_admin.delete')] : []);
 
         if (!$mayDelete) {

@@ -11,8 +11,10 @@ import styles from './submission.scss';
 
 type Props = {|
     id: number | string,
+    mayMarkAsSpam: boolean,
     mayRelease: boolean,
     onClose: () => void,
+    // It moved to the other list: spam to the submissions, or a submission to spam.
     onReleased: () => void,
     resourceKey: string,
 |};
@@ -20,11 +22,12 @@ type Props = {|
 /**
  * Every answer of one submission, readable: one row per field with the label the visitor saw,
  * uploads as download links. A blocked submission also shows why it was caught and where it came
- * from, and can be released as a real one ("Not spam").
+ * from, and can be released as a real one ("Not spam"); a real one can be moved to spam.
  */
 @observer
 class SubmissionOverlay extends React.Component<Props> {
     static defaultProps = {
+        mayMarkAsSpam: false,
         mayRelease: false,
         onReleased: () => {},
         resourceKey: 'eekes_form_submissions',
@@ -33,6 +36,7 @@ class SubmissionOverlay extends React.Component<Props> {
     // A plain reference: deep observability would turn the arrays into MobX arrays, which Array.isArray rejects.
     @observable.ref submission: ?Object = null;
     @observable releasing: boolean = false;
+    @observable markingAsSpam: boolean = false;
 
     componentDidMount() {
         const {id, resourceKey} = this.props;
@@ -61,6 +65,30 @@ class SubmissionOverlay extends React.Component<Props> {
         }));
     };
 
+    get canMarkAsSpam(): boolean {
+        const {submission} = this;
+
+        return this.props.mayMarkAsSpam && !!submission && submission.spam !== true;
+    }
+
+    @action handleMarkAsSpam = () => {
+        const {id, onClose, onReleased, resourceKey} = this.props;
+
+        if (this.markingAsSpam) {
+            return;
+        }
+
+        this.markingAsSpam = true;
+
+        ResourceRequester.post(resourceKey, {}, {id, action: 'spam'}).then(action(() => {
+            this.markingAsSpam = false;
+            onReleased();
+            onClose();
+        })).catch(action(() => {
+            this.markingAsSpam = false;
+        }));
+    };
+
     renderDate(value: string): string {
         const date = new Date(value);
 
@@ -73,6 +101,7 @@ class SubmissionOverlay extends React.Component<Props> {
 
         return (
             <Overlay
+                actions={this.canMarkAsSpam ? [{title: translate('eekes_form_builder.mark_as_spam'), onClick: this.handleMarkAsSpam}] : []}
                 confirmLoading={this.releasing}
                 confirmText={this.canRelease ? translate('eekes_form_builder.not_spam') : undefined}
                 onClose={onClose}
@@ -125,6 +154,12 @@ class SubmissionOverlay extends React.Component<Props> {
                                 }
                             </dl>
 
+                            {this.canRelease &&
+                                <p className={styles.notice}>
+                                    {translate(submission.markedByHand ? 'eekes_form_builder.not_spam_by_hand_info' : 'eekes_form_builder.not_spam_info')}
+                                </p>
+                            }
+
                             {submission.spam && submission.values.length === 0 &&
                                 <p className={styles.empty}>{translate('eekes_form_builder.spam_without_answers')}</p>
                             }
@@ -136,10 +171,14 @@ class SubmissionOverlay extends React.Component<Props> {
                                             <th>{value.label}</th>
                                             <td>
                                                 {value.files.length > 0
-                                                    ? value.files.map((file) => (
-                                                        <a className={styles.file} download={file.name} href={file.url} key={file.url}>
-                                                            <Icon name="su-download" /> {file.name}
-                                                        </a>
+                                                    ? value.files.map((file, index) => (file.url
+                                                        ? (
+                                                            <a className={styles.file} download={file.name} href={file.url} key={file.url}>
+                                                                <Icon name="su-download" /> {file.name}
+                                                            </a>
+                                                        )
+                                                        // Spam moved there by hand: kept, but not handed out.
+                                                        : <span className={styles.file} key={index}>{file.name}</span>
                                                     ))
                                                     : (value.display !== ''
                                                         ? <span className={styles.display}>{value.display}</span>

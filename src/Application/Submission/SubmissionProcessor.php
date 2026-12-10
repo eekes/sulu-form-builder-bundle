@@ -6,6 +6,8 @@ namespace Eekes\Sulu\FormBuilderBundle\Application\Submission;
 
 use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionCompletedEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionCreatedEvent;
+use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionMarkedAsSpamEvent;
+use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionUnmarkedAsSpamEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionValidatedEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Integration\IntegrationRunner;
 use Eekes\Sulu\FormBuilderBundle\Application\Notification\NotificationSender;
@@ -121,13 +123,41 @@ final readonly class SubmissionProcessor
     }
 
     /**
+     * An editor moves a real submission to spam: out of the submissions, into the Spam tab,
+     * pruned with the rest of the spam. Nothing that already ran for it is undone; listeners of
+     * SubmissionMarkedAsSpamEvent can.
+     *
+     * @param ?string $by who did it, as the admin shows it
+     */
+    public function markAsSpam(FormDefinition $definition, Submission $submission, ?string $by = null): void
+    {
+        if ($submission->isSpam()) {
+            return;
+        }
+
+        $submission->markAsSpamByHand($by);
+        $this->submissionRepository->save($submission);
+        $this->eventDispatcher->dispatch(new SubmissionMarkedAsSpamEvent($definition, $submission));
+    }
+
+    /**
      * "Not spam": a blocked submission becomes a real one, and gets what it was denied - the
      * notifications and the integration flows of its form. A form that does not store
      * submissions does not keep it afterwards either.
+     *
+     * One an editor moved to spam by hand only moves back: what it was due ran when it came in.
      */
     public function release(FormDefinition $definition, Submission $submission): void
     {
         if (!$submission->isSpam()) {
+            return;
+        }
+
+        if ($submission->isMarkedAsSpamByHand()) {
+            $submission->unmarkAsSpam();
+            $this->submissionRepository->save($submission);
+            $this->eventDispatcher->dispatch(new SubmissionUnmarkedAsSpamEvent($definition, $submission));
+
             return;
         }
 

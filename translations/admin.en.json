@@ -353,5 +353,11 @@
     "eekes_form_builder.placeholder.form_title": "Form title",
     "eekes_form_builder.placeholder.url": "Page URL",
     "eekes_form_builder.placeholder.date": "Date and time",
-    "eekes_form_builder.placeholder.locale": "Language"
+    "eekes_form_builder.placeholder.locale": "Language",
+    "eekes_form_builder.mark_as_spam": "Move to spam",
+    "eekes_form_builder.spam_check.by_hand": "Moved to spam by hand",
+    "eekes_form_builder.spam_reason.by_hand": "An editor moved it to spam.",
+    "eekes_form_builder.spam_reason.by_hand_by": "By {name}.",
+    "eekes_form_builder.not_spam_info": "\"Not spam\" moves it to the submissions and sends its e-mails and integrations now.",
+    "eekes_form_builder.not_spam_by_hand_info": "\"Not spam\" moves it back to the submissions. Its e-mails and integrations ran when it came in and are not repeated."
 }

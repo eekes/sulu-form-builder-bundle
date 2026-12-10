@@ -353,5 +353,11 @@
     "eekes_form_builder.placeholder.form_title": "Titel van het formulier",
     "eekes_form_builder.placeholder.url": "URL van de pagina",
     "eekes_form_builder.placeholder.date": "Datum en tijd",
-    "eekes_form_builder.placeholder.locale": "Taal"
+    "eekes_form_builder.placeholder.locale": "Taal",
+    "eekes_form_builder.mark_as_spam": "Naar spam verplaatsen",
+    "eekes_form_builder.spam_check.by_hand": "Met de hand naar spam verplaatst",
+    "eekes_form_builder.spam_reason.by_hand": "Een redacteur verplaatste ze naar spam.",
+    "eekes_form_builder.spam_reason.by_hand_by": "Door {name}.",
+    "eekes_form_builder.not_spam_info": "\"Geen spam\" verplaatst ze naar de inzendingen en verstuurt nu haar e-mails en integraties.",
+    "eekes_form_builder.not_spam_by_hand_info": "\"Geen spam\" zet ze terug bij de inzendingen. Haar e-mails en integraties liepen al toen ze binnenkwam en worden niet herhaald."
 }
