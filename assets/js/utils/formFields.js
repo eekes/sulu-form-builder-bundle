@@ -25,3 +25,26 @@ export default function loadFormFields(formId: mixed, locale: ?string): Promise<
                 .filter((field) => inputTypes.includes(field.type));
         });
 }
+
+const shared: Map<string, {at: number, promise: Promise<Array<Field>>}> = new Map();
+const SHARED_FOR_MS = 5000;
+
+/**
+ * The same as loadFormFields, but the fields of one tab ask only once while it opens: a
+ * notification has a placeholder menu on six fields. Kept for a few seconds, so a change in the
+ * builder shows up when the tab opens the next time.
+ */
+export function loadSharedFormFields(formId: mixed, locale: ?string): Promise<Array<Field>> {
+    const key = String(formId) + '|' + String(locale);
+    const now = Date.now();
+    const cached = shared.get(key);
+
+    if (cached && now - cached.at < SHARED_FOR_MS) {
+        return cached.promise;
+    }
+
+    const promise = loadFormFields(formId, locale);
+    shared.set(key, {at: now, promise});
+
+    return promise;
+}

@@ -8,6 +8,7 @@ import {translate} from 'sulu-admin-bundle/utils';
 import stripTags from '../utils/stripTags';
 import loadFormFields from '../utils/formFields';
 import integrationStore from './integrationStore';
+import PlaceholderInput from '../placeholders/PlaceholderInput';
 import {INTEGRATIONS_VIEW} from '../integrations/IntegrationConnections';
 import {
     FIXED_VALUE,
@@ -303,19 +304,16 @@ class FlowField extends React.Component<FieldTypeProps<?Object>> {
                         ))}
                         <SingleSelect.Option value={FIXED_VALUE}>{translate('eekes_form_builder.fixed_value')}</SingleSelect.Option>
                     </SingleSelect>
-                    {source === FIXED_VALUE && type === 'textarea' &&
-                        <TextArea
-                            onChange={(text) => this.handleFixedValueChange(target, text)}
-                            placeholder={translate('eekes_form_builder.fixed_value_info', {placeholder: '{{ email }}'})}
-                            value={entry && entry.value ? entry.value : ''}
-                        />
-                    }
-                    {source === FIXED_VALUE && type !== 'textarea' &&
-                        <Input
-                            onChange={(text) => this.handleFixedValueChange(target, text)}
-                            placeholder={translate('eekes_form_builder.fixed_value_info', {placeholder: '{{ email }}'})}
-                            value={entry && entry.value ? entry.value : ''}
-                        />
+                    {source === FIXED_VALUE &&
+                        <div className={styles.fixedValue}>
+                            <PlaceholderInput
+                                fields={this.formFields}
+                                multiline={type === 'textarea'}
+                                onChange={(text) => this.handleFixedValueChange(target, text || '')}
+                                placeholder={translate('eekes_form_builder.fixed_value_info')}
+                                value={entry && entry.value ? entry.value : ''}
+                            />
+                        </div>
                     }
                     {source !== NOT_MAPPED && modes.length > 1 &&
                         <div className={styles.mode}>

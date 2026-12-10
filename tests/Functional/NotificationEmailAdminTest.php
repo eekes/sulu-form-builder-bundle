@@ -41,7 +41,21 @@ final class NotificationEmailAdminTest extends FunctionalTestCase
         self::assertSame(['card', 'plain', 'summary', 'letter'], $template->column('options.values.value', 'name'), 'The three of the bundle and the one of the application.');
         self::assertSame('card', $template->at('options.default_value.value'));
         self::assertSame('eekes_form_builder_notification_preview', $metadata->at('form.preview_section.items.preview.type'));
-        self::assertStringContainsString('{{ email }} sends to', $metadata->string('form.recipients.description'), 'Placeholders in info texts read as editors type them.');
+        self::assertStringContainsString('as {{ context.key }}.', $metadata->string('form.message.description'), 'Placeholders in info texts read as editors type them.');
+    }
+
+    public function testEveryTextThatTakesPlaceholdersHasTheMenuToInsertThem(): void
+    {
+        $metadata = $this->request('GET', '/admin/metadata/form/'.Notification::FORM_KEY.'?locale=en');
+
+        foreach (['to', 'cc', 'bcc', 'replyTo'] as $recipient) {
+            self::assertSame('eekes_form_builder_placeholder_text', $metadata->at('form.recipients.items.'.$recipient.'.type'), $recipient);
+            self::assertSame(',', $metadata->at('form.recipients.items.'.$recipient.'.options.separator.value'), 'An inserted address is kept apart from the others.');
+        }
+
+        self::assertSame('eekes_form_builder_placeholder_text', $metadata->at('form.message.items.subject.type'));
+        self::assertSame('eekes_form_builder_placeholder_editor', $metadata->at('form.message.items.body.type'));
+        self::assertSame('text_line', $metadata->at('form.recipients.items.fromName.type'), 'The sender name takes no placeholders.');
     }
 
     public function testThePreviewShowsTheEMailAsItIsBeingEditedWithSampleAnswers(): void

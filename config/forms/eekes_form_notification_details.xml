@@ -29,25 +29,37 @@
                 <info_text>eekes_form_builder.recipients_info</info_text>
             </meta>
             <properties>
-                <property name="to" type="text_line" mandatory="true" colspan="12">
+                <property name="to" type="eekes_form_builder_placeholder_text" mandatory="true" colspan="12">
                     <meta>
                         <title>eekes_form_builder.to</title>
                     </meta>
+                    <params>
+                        <param name="separator" value=","/>
+                    </params>
                 </property>
-                <property name="cc" type="text_line" colspan="6">
+                <property name="cc" type="eekes_form_builder_placeholder_text" colspan="6">
                     <meta>
                         <title>eekes_form_builder.cc</title>
                     </meta>
+                    <params>
+                        <param name="separator" value=","/>
+                    </params>
                 </property>
-                <property name="bcc" type="text_line" colspan="6">
+                <property name="bcc" type="eekes_form_builder_placeholder_text" colspan="6">
                     <meta>
                         <title>eekes_form_builder.bcc</title>
                     </meta>
+                    <params>
+                        <param name="separator" value=","/>
+                    </params>
                 </property>
-                <property name="replyTo" type="text_line" colspan="12">
+                <property name="replyTo" type="eekes_form_builder_placeholder_text" colspan="12">
                     <meta>
                         <title>eekes_form_builder.reply_to</title>
                     </meta>
+                    <params>
+                        <param name="separator" value=","/>
+                    </params>
                 </property>
                 <property name="fromEmail" type="email" colspan="6">
                     <meta>
@@ -69,12 +81,12 @@
                 <info_text>eekes_form_builder.message_info</info_text>
             </meta>
             <properties>
-                <property name="subject" type="text_line" mandatory="true" colspan="12">
+                <property name="subject" type="eekes_form_builder_placeholder_text" mandatory="true" colspan="12">
                     <meta>
                         <title>eekes_form_builder.subject</title>
                     </meta>
                 </property>
-                <property name="body" type="text_editor" colspan="12">
+                <property name="body" type="eekes_form_builder_placeholder_editor" colspan="12">
                     <meta>
                         <title>eekes_form_builder.body</title>
                     </meta>
