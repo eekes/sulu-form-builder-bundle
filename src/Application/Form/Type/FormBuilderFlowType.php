@@ -123,6 +123,13 @@ final class FormBuilderFlowType extends AbstractFlowType
 
         $view->vars['definition'] = $options['definition'];
         $view->vars['embed_context'] = $options['embed_context'];
+        // Two embeds of one form on a page share their names, which the post needs, but not their
+        // ids: a label in one copy would tick a checkbox in the other. Every child takes its id
+        // from this one, and the children are built after it.
+        $id = $view->vars['id'] ?? null;
+        if ($options['embed_context'] instanceof EmbedContext && \is_string($id)) {
+            $view->vars['id'] = $id.'_'.$options['embed_context']->fingerprint();
+        }
         // What the browser needs to evaluate a condition on a field of an earlier step.
         $view->vars['eekes_values'] = array_filter(
             FlowData::values(\is_array($data) ? $data : [], $current),

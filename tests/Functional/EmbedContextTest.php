@@ -120,6 +120,25 @@ final class EmbedContextTest extends WebsiteTestCase
         self::assertStringContainsString('id="eekes_form_'.$instance.'"', $this->render($form, null, $first));
     }
 
+    public function testTwoEmbedsOfOneFormOnAPageHaveTheirOwnFieldIds(): void
+    {
+        $form = self::createContactForm();
+        $footer = $this->render($form, null, ['context' => ['placement' => 'footer']]);
+        $block = $this->render($form, null, ['context' => ['placement' => 'block']]);
+        $footerId = 'eekes_form_contact_'.(new EmbedContext(['placement' => 'footer']))->fingerprint().'_step1_email';
+        $blockId = 'eekes_form_contact_'.(new EmbedContext(['placement' => 'block']))->fingerprint().'_step1_email';
+
+        // Otherwise a label in one copy ticks a checkbox in the other.
+        self::assertStringContainsString('id="'.$footerId.'"', $footer);
+        self::assertStringContainsString('for="'.$footerId.'"', $footer, 'The label follows its field.');
+        self::assertStringContainsString('id="'.$blockId.'"', $block);
+        self::assertStringContainsString('name="eekes_form_contact[step1][email]"', $footer, 'The name stays, so a post finds its form.');
+        self::assertStringContainsString('name="eekes_form_contact[step1][email]"', $block);
+
+        $plain = $this->render($form);
+        self::assertStringContainsString('id="eekes_form_contact_step1_email"', $plain, 'Without a context the ids do not change.');
+    }
+
     public function testTheFileIsHandedOutAfterTheFormWasSent(): void
     {
         $form = self::createContactForm();
