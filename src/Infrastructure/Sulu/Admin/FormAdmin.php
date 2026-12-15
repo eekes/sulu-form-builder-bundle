@@ -8,6 +8,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Integration\IntegrationRegistry;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Flow;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Notification;
+use Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
 use Sulu\Bundle\ActivityBundle\Infrastructure\Sulu\Admin\View\ActivityViewBuilderFactoryInterface;
 use Sulu\Bundle\AdminBundle\Admin\Admin;
@@ -35,6 +36,11 @@ use Sulu\Component\Webspace\Manager\WebspaceManagerInterface;
  *   released, and a submission that got through can be moved there (only with the permissions of
  *   the spam security context)
  * - Activity: who changed what
+ *
+ * A third item, "Settings", holds what applies to every form: a tab "Integrations" (the status of
+ * every integration, connecting accounts) and a tab "Spam rules" (the words, addresses, scripts and
+ * link limit the "Spam rules" check blocks on every form that uses it), each with its own
+ * permission.
  */
 final class FormAdmin extends Admin
 {
@@ -64,12 +70,25 @@ final class FormAdmin extends Admin
     public const string SHOW_SUBMISSION_ITEM_ACTION = 'eekes_form_builder.show_submission';
 
     /**
-     * Settings → Form builder integrations: the status of every integration, and connecting accounts.
-     * Its own permission, because connecting an account acts in the name of the organisation.
+     * Form builder → Settings: what applies to every form, one tab per concern. Only shown to
+     * those who may see one of its tabs.
+     */
+    public const string SETTINGS_VIEW = 'eekes_form_builder.settings';
+    public const string SETTINGS_PATH = 'form-builder-settings';
+
+    /**
+     * Form builder → Settings → Integrations: the status of every integration, and connecting
+     * accounts. Its own permission, because connecting an account acts in the name of the
+     * organisation.
      */
     public const string INTEGRATIONS_SECURITY_CONTEXT = 'sulu.form_builder.integrations';
     public const string INTEGRATIONS_VIEW = 'eekes_form_builder.integration_connections';
-    public const string INTEGRATIONS_PATH = 'form-builder-integrations';
+    public const string INTEGRATIONS_PATH = self::SETTINGS_PATH.'/integrations';
+
+    /**
+     * Form builder → Settings → Spam rules. Permission: SpamRule::SECURITY_CONTEXT.
+     */
+    public const string SPAM_RULES_VIEW = 'eekes_form_builder.spam_rules';
 
     public function __construct(
         private readonly ViewBuilderFactoryInterface $viewBuilderFactory,
@@ -83,45 +102,37 @@ final class FormAdmin extends Admin
 
     public function configureNavigationItems(NavigationItemCollection $navigationItemCollection): void
     {
-        if ($this->integrationRegistry->enabled() !== []
-            && $this->securityChecker->hasPermission(self::INTEGRATIONS_SECURITY_CONTEXT, PermissionTypes::VIEW)
-            && $navigationItemCollection->has(Admin::SETTINGS_NAVIGATION_ITEM)
-        ) {
-            $integrations = new NavigationItem('eekes_form_builder.form_integrations');
-            $integrations->setPosition(60);
-            $integrations->setView(self::INTEGRATIONS_VIEW);
-            $navigationItemCollection->get(Admin::SETTINGS_NAVIGATION_ITEM)->addChild($integrations);
-        }
-
-        if (!$this->securityChecker->hasPermission(Form::SECURITY_CONTEXT, PermissionTypes::VIEW)) {
-            return;
-        }
-
         $navigationItem = new NavigationItem('eekes_form_builder.forms');
         $navigationItem->setPosition($this->navigationPosition);
         $navigationItem->setIcon('su-list-check');
 
-        $forms = new NavigationItem('eekes_form_builder.forms_list');
-        $forms->setPosition(10);
-        $forms->setView(self::LIST_VIEW);
-        $navigationItem->addChild($forms);
+        if ($this->securityChecker->hasPermission(Form::SECURITY_CONTEXT, PermissionTypes::VIEW)) {
+            $forms = new NavigationItem('eekes_form_builder.forms_list');
+            $forms->setPosition(10);
+            $forms->setView(self::LIST_VIEW);
+            $navigationItem->addChild($forms);
 
-        $submissions = new NavigationItem('eekes_form_builder.submissions');
-        $submissions->setPosition(20);
-        $submissions->setView(self::SUBMISSIONS_VIEW);
-        $navigationItem->addChild($submissions);
+            $submissions = new NavigationItem('eekes_form_builder.submissions');
+            $submissions->setPosition(20);
+            $submissions->setView(self::SUBMISSIONS_VIEW);
+            $navigationItem->addChild($submissions);
+        }
 
-        $navigationItemCollection->add($navigationItem);
+        if ($this->maySeeIntegrations() || $this->maySeeSpamRules()) {
+            $settings = new NavigationItem('eekes_form_builder.settings');
+            $settings->setPosition(30);
+            $settings->setView(self::SETTINGS_VIEW);
+            $navigationItem->addChild($settings);
+        }
+
+        if ($navigationItem->getChildren() !== []) {
+            $navigationItemCollection->add($navigationItem);
+        }
     }
 
     public function configureViews(ViewCollection $viewCollection): void
     {
-        if ($this->integrationRegistry->enabled() !== [] && $this->securityChecker->hasPermission(self::INTEGRATIONS_SECURITY_CONTEXT, PermissionTypes::VIEW)) {
-            $viewCollection->add(
-                $this->viewBuilderFactory->createViewBuilder(self::INTEGRATIONS_VIEW, '/'.self::INTEGRATIONS_PATH, self::INTEGRATIONS_VIEW)
-                    ->setOption('mayEdit', $this->securityChecker->hasPermission(self::INTEGRATIONS_SECURITY_CONTEXT, PermissionTypes::EDIT)),
-            );
-        }
+        $this->addSettingsViews($viewCollection);
 
         if (!$this->securityChecker->hasPermission(Form::SECURITY_CONTEXT, PermissionTypes::VIEW)) {
             return;
@@ -131,6 +142,8 @@ final class FormAdmin extends Admin
         $mayAdd = $this->securityChecker->hasPermission(Form::SECURITY_CONTEXT, PermissionTypes::ADD);
         $mayEdit = $this->securityChecker->hasPermission(Form::SECURITY_CONTEXT, PermissionTypes::EDIT);
         $mayDelete = $this->securityChecker->hasPermission(Form::SECURITY_CONTEXT, PermissionTypes::DELETE);
+        // "Add spam rule" in the modal of a submission: a word or address of it, for every form.
+        $mayAddSpamRule = $this->securityChecker->hasPermission(SpamRule::SECURITY_CONTEXT, PermissionTypes::ADD);
 
         $listToolbarActions = [];
         $formToolbarActions = [];
@@ -261,6 +274,7 @@ final class FormAdmin extends Admin
                 ->addItemActions([new ListItemAction(self::SHOW_SUBMISSION_ITEM_ACTION, [
                     // Moving it to spam takes the permission that moves it back as well.
                     'mayMarkAsSpam' => $mayEdit && $this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::EDIT),
+                    'mayAddSpamRule' => $mayAddSpamRule,
                 ])])
             ->addToolbarActions($mayDelete ? [new ToolbarAction('sulu_admin.delete')] : []);
 
@@ -280,6 +294,7 @@ final class FormAdmin extends Admin
             ->addListAdapters(['table'])
             ->addItemActions([new ListItemAction(self::SHOW_SUBMISSION_ITEM_ACTION, [
                 'mayMarkAsSpam' => $mayEdit && $this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::EDIT),
+                'mayAddSpamRule' => $mayAddSpamRule,
                 'showForm' => true,
             ])])
             ->addToolbarActions($mayDelete ? [new ToolbarAction('sulu_admin.delete')] : []);
@@ -302,6 +317,7 @@ final class FormAdmin extends Admin
                 ->addRouterAttributesToListMetadata(['id' => 'formId', 'locale' => 'locale'])
                 ->addItemActions([new ListItemAction(self::SHOW_SUBMISSION_ITEM_ACTION, [
                     'mayRelease' => $this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::EDIT),
+                    'mayAddSpamRule' => $mayAddSpamRule,
                 ])])
                 ->addToolbarActions($mayDeleteSpam ? [new ToolbarAction('sulu_admin.delete')] : []);
 
@@ -319,6 +335,7 @@ final class FormAdmin extends Admin
                 ->addListAdapters(['table'])
                 ->addItemActions([new ListItemAction(self::SHOW_SUBMISSION_ITEM_ACTION, [
                     'mayRelease' => $this->securityChecker->hasPermission(Submission::SPAM_SECURITY_CONTEXT, PermissionTypes::EDIT),
+                    'mayAddSpamRule' => $mayAddSpamRule,
                     'showForm' => true,
                 ])])
                 ->addToolbarActions($mayDeleteSpam ? [new ToolbarAction('sulu_admin.delete')] : []);
@@ -337,6 +354,70 @@ final class FormAdmin extends Admin
                     ->setParent(self::EDIT_FORM_VIEW),
             );
         }
+    }
+
+    private function maySeeIntegrations(): bool
+    {
+        return $this->integrationRegistry->enabled() !== []
+            && $this->securityChecker->hasPermission(self::INTEGRATIONS_SECURITY_CONTEXT, PermissionTypes::VIEW);
+    }
+
+    private function maySeeSpamRules(): bool
+    {
+        return $this->securityChecker->hasPermission(SpamRule::SECURITY_CONTEXT, PermissionTypes::VIEW);
+    }
+
+    /**
+     * Form builder → Settings, with a tab for the integrations and one for the spam rules: each
+     * only with its own permission, the integrations only when one is enabled.
+     */
+    private function addSettingsViews(ViewCollection $viewCollection): void
+    {
+        if (!$this->maySeeIntegrations() && !$this->maySeeSpamRules()) {
+            return;
+        }
+
+        $viewCollection->add($this->viewBuilderFactory->createTabViewBuilder(self::SETTINGS_VIEW, '/'.self::SETTINGS_PATH));
+
+        if ($this->maySeeIntegrations()) {
+            $viewCollection->add(
+                $this->viewBuilderFactory->createViewBuilder(self::INTEGRATIONS_VIEW, '/integrations', self::INTEGRATIONS_VIEW)
+                    ->setOption('tabTitle', 'eekes_form_builder.integrations')
+                    ->setOption('tabPriority', 1024)
+                    ->setOption('mayEdit', $this->securityChecker->hasPermission(self::INTEGRATIONS_SECURITY_CONTEXT, PermissionTypes::EDIT))
+                    ->setParent(self::SETTINGS_VIEW),
+            );
+        }
+
+        if ($this->maySeeSpamRules()) {
+            $this->addSpamRulesView($viewCollection);
+        }
+    }
+
+    private function addSpamRulesView(ViewCollection $viewCollection): void
+    {
+        $toolbarActions = array_values(array_filter([
+            $this->securityChecker->hasPermission(SpamRule::SECURITY_CONTEXT, PermissionTypes::ADD) ? new ToolbarAction('sulu_admin.add') : null,
+            $this->securityChecker->hasPermission(SpamRule::SECURITY_CONTEXT, PermissionTypes::DELETE) ? new ToolbarAction('sulu_admin.delete') : null,
+        ]));
+
+        $view = $this->viewBuilderFactory->createFormOverlayListViewBuilder(self::SPAM_RULES_VIEW, '/spam-rules')
+            ->setResourceKey(SpamRule::RESOURCE_KEY)
+            ->setListKey(SpamRule::LIST_KEY)
+            ->setFormKey(SpamRule::FORM_KEY)
+            ->setTabTitle('eekes_form_builder.spam_rules')
+            ->setTabPriority(1000)
+            ->addListAdapters(['table'])
+            ->setOverlaySize('small')
+            ->setAddOverlayTitle('eekes_form_builder.add_spam_rule')
+            ->setEditOverlayTitle('eekes_form_builder.edit_spam_rule')
+            ->addToolbarActions($toolbarActions);
+
+        if (!$this->securityChecker->hasPermission(SpamRule::SECURITY_CONTEXT, PermissionTypes::DELETE)) {
+            $view->disableSelection();
+        }
+
+        $viewCollection->add($view->setParent(self::SETTINGS_VIEW));
     }
 
     /**
@@ -361,6 +442,13 @@ final class FormAdmin extends Admin
                     // Edit is "Not spam": releasing a blocked submission as a real one.
                     Submission::SPAM_SECURITY_CONTEXT => [
                         PermissionTypes::VIEW,
+                        PermissionTypes::EDIT,
+                        PermissionTypes::DELETE,
+                    ],
+                    // The rules of the "Spam rules" check, shared by every form.
+                    SpamRule::SECURITY_CONTEXT => [
+                        PermissionTypes::VIEW,
+                        PermissionTypes::ADD,
                         PermissionTypes::EDIT,
                         PermissionTypes::DELETE,
                     ],

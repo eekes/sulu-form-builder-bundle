@@ -10,17 +10,22 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * What a check gets to decide on: the form, the step the visitor finished it on (holding the
- * children the check added in buildStep()), and the request when there is one.
+ * children the check added in buildStep()), the request when there is one, and every answer the
+ * visitor gave, over all steps.
  */
 final readonly class SpamCheckRequest
 {
     /**
      * @param FormInterface<mixed> $step
+     * @param array<string, mixed> $answers what the visitor answered, by field key, over all steps
+     *                                      (also on fields a condition hides); never what a check
+     *                                      added
      */
     public function __construct(
         public FormDefinition $form,
         public FormInterface $step,
         public ?Request $request = null,
+        public array $answers = [],
     ) {
     }
 

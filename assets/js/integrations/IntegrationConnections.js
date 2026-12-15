@@ -44,8 +44,9 @@ type Connection = {|
 type Result = {|key: string, message: ?string, success: boolean, test?: boolean|};
 
 /**
- * Settings → Form builder integrations: whether every enabled integration can run, what is still needed
- * when it cannot, and connecting or disconnecting an account (OAuth) for those that support it.
+ * Form builder → Settings → Integrations: whether every enabled integration can run, what is still
+ * needed when it cannot, and connecting or disconnecting an account (OAuth) for those that support
+ * it. A tab of the settings view, so it has no title of its own.
  */
 @observer
 class IntegrationConnections extends React.Component<ViewProps> {
@@ -335,7 +336,6 @@ class IntegrationConnections extends React.Component<ViewProps> {
 
         return (
             <div className={styles.page}>
-                <h1>{translate('eekes_form_builder.form_integrations')}</h1>
                 {this.renderResult()}
                 {!connections && <Loader />}
                 {connections && <ul className={styles.connections}>{connections.map((connection) => this.renderConnection(connection))}</ul>}

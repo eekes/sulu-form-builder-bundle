@@ -54,6 +54,8 @@ use Eekes\Sulu\FormBuilderBundle\Application\Rendering\SubmittedForms;
 use Eekes\Sulu\FormBuilderBundle\Application\Rendering\UnlockedFileResolverInterface;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\Honeypot\HoneypotSpamCheck;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\Honeypot\HoneypotType;
+use Eekes\Sulu\FormBuilderBundle\Application\Spam\Rules\SpamRuleMatcher;
+use Eekes\Sulu\FormBuilderBundle\Application\Spam\Rules\SpamRulesSpamCheck;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamCheckRegistry;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamVerdicts;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\RedirectUrlResolver;
@@ -67,6 +69,7 @@ use Eekes\Sulu\FormBuilderBundle\Domain\Repository\IntegrationCheckRepository;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\IntegrationRunRepository;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\NotificationDeliveryRepository;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\NotificationRepository;
+use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SpamRuleRepository;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Symfony\EventListener\FormSubmissionListener;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Symfony\EventListener\NotificationDeliveryListener;
@@ -93,6 +96,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(FormRepository::class)->tag('doctrine.repository_service');
     $services->set(NotificationRepository::class)->tag('doctrine.repository_service');
     $services->set(SubmissionRepository::class)->tag('doctrine.repository_service');
+    $services->set(SpamRuleRepository::class)->tag('doctrine.repository_service');
 
     // Field types. Autoconfigured, so the AsFormFieldType attribute on each class tags it - the same
     // way a field type of an application is registered.
@@ -159,6 +163,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SpamVerdicts::class)->tag('kernel.reset', ['method' => 'reset']);
     $services->set(HoneypotSpamCheck::class);
     $services->set(HoneypotType::class);
+    $services->set(SpamRuleMatcher::class);
+    $services->set(SpamRulesSpamCheck::class);
     $services->set(PruneSpamCommand::class)
         ->arg('$retentionDays', param($prefix.'spam_protection.retention_days'));
 

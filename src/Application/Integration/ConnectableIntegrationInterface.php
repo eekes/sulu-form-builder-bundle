@@ -6,7 +6,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Application\Integration;
 
 /**
  * An integration that is connected to an account through OAuth from the admin: "Connect" in
- * Settings → Form builder integrations sends the user to the service, which sends them back to the admin
+ * Form builder → Settings → Integrations sends the user to the service, which sends them back to the admin
  * with a code. The client id and secret stay in configuration; only the approval happens here.
  *
  * The bundle provides the redirect URI (an admin route, behind the admin login) and checks the

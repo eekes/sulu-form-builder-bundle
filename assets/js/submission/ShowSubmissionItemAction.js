@@ -8,8 +8,8 @@ import SubmissionOverlay from './SubmissionOverlay';
  * The eye in front of every row of the submissions list, and of the list of blocked submissions:
  * opens the submission in a modal instead of yet another page. The list it belongs to decides
  * which resource is loaded; the "mayRelease" option (set by FormAdmin) offers "Not spam",
- * "mayMarkAsSpam" offers moving a submission to spam, and "showForm" (the overview of every form's
- * submissions) names the form it belongs to.
+ * "mayMarkAsSpam" offers moving a submission to spam, "mayAddSpamRule" adding a spam rule from
+ * it, and "showForm" (the overview of every form's submissions) names the form it belongs to.
  */
 export default class ShowSubmissionItemAction extends AbstractListItemAction {
     @observable openId: ?(number | string) = null;
@@ -23,6 +23,7 @@ export default class ShowSubmissionItemAction extends AbstractListItemAction {
             <SubmissionOverlay
                 id={this.openId}
                 key="eekes_form_builder.show_submission"
+                mayAddSpamRule={this.options.mayAddSpamRule === true}
                 mayMarkAsSpam={this.options.mayMarkAsSpam === true}
                 mayRelease={this.options.mayRelease === true}
                 onClose={this.handleClose}

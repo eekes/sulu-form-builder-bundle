@@ -1,0 +1,47 @@
+<?xml version="1.0" ?>
+<!--
+    Only the columns: the rows come from SpamRuleController, which translates the type and the
+    value of each rule and sorts, searches and pages them itself.
+-->
+<list xmlns="http://schemas.sulu.io/list-builder/list">
+    <key>eekes_form_spam_rules</key>
+
+    <properties>
+        <property name="id" visibility="no" translation="sulu_admin.id">
+            <field-name>id</field-name>
+            <entity-name>Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule</entity-name>
+        </property>
+
+        <property name="value" visibility="always" translation="eekes_form_builder.spam_rule">
+            <field-name>value</field-name>
+            <entity-name>Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule</entity-name>
+        </property>
+
+        <property name="type" visibility="always" translation="eekes_form_builder.spam_rule_type">
+            <field-name>type</field-name>
+            <entity-name>Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule</entity-name>
+        </property>
+
+        <property name="hits" visibility="always" translation="eekes_form_builder.spam_rule_hits">
+            <field-name>hits</field-name>
+            <entity-name>Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule</entity-name>
+        </property>
+
+        <property name="lastHitAt" visibility="always" translation="eekes_form_builder.spam_rule_last_hit">
+            <field-name>lastHitAt</field-name>
+            <entity-name>Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule</entity-name>
+            <transformer type="datetime"/>
+        </property>
+
+        <property name="createdAt" visibility="no" translation="sulu_admin.created">
+            <field-name>createdAt</field-name>
+            <entity-name>Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule</entity-name>
+            <transformer type="datetime"/>
+        </property>
+
+        <property name="createdBy" visibility="no" translation="eekes_form_builder.spam_rule_created_by">
+            <field-name>createdBy</field-name>
+            <entity-name>Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule</entity-name>
+        </property>
+    </properties>
+</list>

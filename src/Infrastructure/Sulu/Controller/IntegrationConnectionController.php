@@ -22,7 +22,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Settings → Form builder integrations: the status of every enabled integration, with the steps that are
+ * Form builder → Settings → Integrations: the status of every enabled integration, with the steps that are
  * still needed, and connecting or disconnecting an account through OAuth.
  *
  * Connecting is a round trip through the service: "connect" stores a random state in the session
@@ -116,7 +116,7 @@ final class IntegrationConnectionController extends AbstractAdminController
 
         try {
             if (!\is_string($expected) || !hash_equals($expected, $query['state'] ?? '')) {
-                throw new \RuntimeException('The connection was not started from this admin session. Start it again from Settings → Form builder integrations.');
+                throw new \RuntimeException('The connection was not started from this admin session. Start it again from Form builder → Settings → Integrations.');
             }
 
             if (isset($query['error'])) {

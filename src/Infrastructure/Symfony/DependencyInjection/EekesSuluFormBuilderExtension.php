@@ -11,6 +11,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Spam\AsSpamCheck;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Flow;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Notification;
+use Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\FieldTypeController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\FlowController;
@@ -21,6 +22,7 @@ use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\IntegrationRunCo
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\NotificationController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\NotificationDeliveryController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SpamController;
+use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SpamRuleController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SubmissionController;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ChildDefinition;
@@ -195,6 +197,12 @@ final class EekesSuluFormBuilderExtension extends Extension implements PrependEx
                         'routes' => [
                             'list' => SpamController::LIST_ROUTE,
                             'detail' => SpamController::DETAIL_ROUTE,
+                        ],
+                    ],
+                    SpamRule::RESOURCE_KEY => [
+                        'routes' => [
+                            'list' => SpamRuleController::LIST_ROUTE,
+                            'detail' => SpamRuleController::DETAIL_ROUTE,
                         ],
                     ],
                 ],

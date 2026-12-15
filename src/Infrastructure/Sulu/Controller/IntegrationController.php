@@ -86,7 +86,7 @@ final class IntegrationController extends AbstractAdminController
         return $this->json([
             '_embedded' => [self::RESOURCE_KEY => $integrations],
             'total' => \count($integrations),
-            // Whether the user can open Settings → Form builder integrations to fix what is not ready.
+            // Whether the user can open Form builder → Settings → Integrations to fix what is not ready.
             'mayManage' => $this->securityChecker?->hasPermission(FormAdmin::INTEGRATIONS_SECURITY_CONTEXT, PermissionTypes::VIEW) ?? false,
         ]);
     }

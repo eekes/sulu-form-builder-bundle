@@ -6,7 +6,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Application\Integration;
 
 /**
  * An integration that can check, on request, that it really works: the credentials are accepted,
- * the account is the right one, the service answers. Settings → Form builder integrations shows a "Test
+ * the account is the right one, the service answers. Form builder → Settings → Integrations shows a "Test
  * connection" button for it and keeps the outcome of the last test.
  *
  * Strongly recommended for every integration that talks to a service. Implement it only when the

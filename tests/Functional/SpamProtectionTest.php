@@ -9,12 +9,15 @@ use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionCreatedEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionValidatedEvent;
 use Eekes\Sulu\FormBuilderBundle\Application\Notification\NotificationSender;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\Honeypot\HoneypotSpamCheck;
+use Eekes\Sulu\FormBuilderBundle\Application\Spam\Rules\SpamRulesSpamCheck;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\SubmissionContext;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\SubmissionProcessor;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\ValueCollector;
 use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
+use Eekes\Sulu\FormBuilderBundle\Domain\Entity\SpamRule;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\SpamCheckOutcome;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\SpamRuleType;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\FormRepository;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
 use Eekes\Sulu\FormBuilderBundle\Tests\Application\Integration\FakeCrmIntegration;
@@ -232,6 +235,72 @@ final class SpamProtectionTest extends WebsiteTestCase
         self::assertCount(1, self::submissions(), 'Without the log nothing more is stored.');
     }
 
+    public function testASpamRuleCatchesAWordTheVisitorWroteOnAnEarlierStep(): void
+    {
+        $form = self::createForm('quote', [
+            ['key' => 'about', 'fields' => [['key' => 'company', 'type' => 'text', 'translations' => ['en' => ['label' => 'Company']]]]],
+            ['key' => 'project', 'fields' => [['key' => 'description', 'type' => 'textarea']]],
+        ], static fn (Form $form) => $form->setSpamChecks([SpamRulesSpamCheck::KEY]));
+        self::createNotification($form, 'team@example.com');
+        $rule = self::createSpamRule(SpamRuleType::Keyword, 'casino*');
+        self::createSpamRule(SpamRuleType::Email, 'example.ru');
+
+        $this->submit($form, 'about', ['company' => 'Best Casinos Ltd'], 'next');
+        $response = $this->submit($form, 'project', ['description' => 'A new website']);
+
+        self::assertInstanceOf(RedirectResponse::class, $response, 'A bot never learns it was caught.');
+        $submission = self::submissions()[0];
+        self::assertTrue($submission->isSpam());
+        self::assertSame(SpamRulesSpamCheck::KEY, $submission->spamCheck());
+        self::assertSame('Blocked word "casino*" ("casinos") in "Company".', $submission->spamReason(), 'The reason names the rule and the field.');
+        self::assertEmailCount(0);
+
+        self::entityManager()->clear();
+        $counted = self::entityManager()->find(SpamRule::class, $rule->id);
+        self::assertSame(1, $counted?->hits, 'The rule counts what it caught.');
+        self::assertNotNull($counted->lastHitAt);
+    }
+
+    public function testSpamRulesOnlyApplyToFormsThatUseThem(): void
+    {
+        $rule = self::createSpamRule(SpamRuleType::Keyword, 'casino');
+
+        $this->submit(self::createContactForm(), 'step1', ['name' => 'Jane', 'email' => 'jane@example.com', 'message' => 'About the casino', HoneypotSpamCheck::FIELD => '']);
+
+        self::assertFalse(self::submissions()[0]->isSpam());
+        self::entityManager()->clear();
+        self::assertSame(0, self::entityManager()->find(SpamRule::class, $rule->id)?->hits);
+    }
+
+    public function testSpamRulesSayWhatTheyCheckedWhenTheyLetASubmissionThrough(): void
+    {
+        $form = self::createContactForm(static fn (Form $form) => $form->setSpamChecks([SpamRulesSpamCheck::KEY]));
+        $data = ['name' => 'Jane', 'email' => 'jane@example.com', 'message' => 'See https://example.com/a and https://example.com/b'];
+
+        $this->submit($form, 'step1', $data);
+        self::assertSame('No spam rules are set up.', self::submissions()[0]->spamCheckOutcomes()[0]->message);
+
+        self::createSpamRule(SpamRuleType::Links, '2');
+        self::createSpamRule(SpamRuleType::Script, 'Cyrillic');
+        $this->submit($form, 'step1', $data);
+
+        $submissions = self::submissions();
+        self::assertCount(2, $submissions);
+        self::assertFalse($submissions[1]->isSpam(), 'Two links are allowed.');
+        self::assertSame('No spam rule matched (2 checked).', $submissions[1]->spamCheckOutcomes()[0]->message);
+    }
+
+    public function testASpamRuleBlocksTooManyLinksAndAnEmailDomain(): void
+    {
+        $form = self::createContactForm(static fn (Form $form) => $form->setSpamChecks([SpamRulesSpamCheck::KEY]));
+        self::createSpamRule(SpamRuleType::Email, 'example.ru');
+        self::createSpamRule(SpamRuleType::Links, '0');
+
+        $this->submit($form, 'step1', ['name' => 'Ivan', 'email' => 'ivan@mail.example.ru', 'message' => 'www.example.com']);
+
+        self::assertSame('Blocked e-mail domain "example.ru" ("ivan@mail.example.ru") in "E-mail".', self::submissions()[0]->spamReason(), 'Rules are tried by type: e-mail before links.');
+    }
+
     private function processor(bool $log = true, bool $storePayload = true, bool $anonymizeIp = false): SubmissionProcessor
     {
         return new SubmissionProcessor(
@@ -250,5 +319,14 @@ final class SpamProtectionTest extends WebsiteTestCase
     private function captcha(): FakeCaptchaCheck
     {
         return self::service(FakeCaptchaCheck::class);
+    }
+
+    private static function createSpamRule(SpamRuleType $type, string $value): SpamRule
+    {
+        $rule = new SpamRule($type, $value);
+        self::entityManager()->persist($rule);
+        self::entityManager()->flush();
+
+        return $rule;
     }
 }

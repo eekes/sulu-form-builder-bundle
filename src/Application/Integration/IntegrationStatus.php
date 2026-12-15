@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Eekes\Sulu\FormBuilderBundle\Application\Integration;
 
 /**
- * Whether an integration can run, as Settings → Form builder integrations and the flow modal show it.
+ * Whether an integration can run, as Form builder → Settings → Integrations and the flow modal show it.
  *
  * Every text is a translation key in the "admin" domain, or literal text - like the titles of
  * actions and settings. Never put a secret in it: it is shown to editors.

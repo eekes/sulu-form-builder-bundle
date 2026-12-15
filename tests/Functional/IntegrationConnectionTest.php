@@ -172,14 +172,22 @@ final class IntegrationConnectionTest extends FunctionalTestCase
         self::assertSame('Fake CRM: Create lead ⚠ not ready', $list->at('_embedded.eekes_form_flows.0.integration'), 'The list of flows shows it too.');
     }
 
-    public function testTheSettingsPageAndItsPermissionAreRegistered(): void
+    public function testTheIntegrationsAreATabOfTheFormBuilderSettings(): void
     {
         $this->client->request('GET', '/admin/config');
-        $config = (string) $this->client->getResponse()->getContent();
+        $raw = (string) $this->client->getResponse()->getContent();
+        $config = Json::decode($raw);
 
-        self::assertStringContainsString(FormAdmin::INTEGRATIONS_VIEW, $config);
-        self::assertStringContainsString(FormAdmin::INTEGRATIONS_SECURITY_CONTEXT, $config);
-        self::assertStringContainsString('eekes_form_builder.form_integrations', $config, 'In the Settings navigation.');
+        $formBuilder = $config->find('sulu_admin.navigation', 'label', 'Form builder');
+        self::assertSame(['Forms', 'Submissions', 'Settings'], $formBuilder->column('items', 'label'));
+        self::assertSame(FormAdmin::SETTINGS_VIEW, $formBuilder->find('items', 'label', 'Settings')->at('view'));
+        self::assertStringNotContainsString('Form builder integrations', $raw, 'No longer under Sulu\'s own Settings.');
+
+        $tab = $config->find('sulu_admin.routes', 'name', FormAdmin::INTEGRATIONS_VIEW);
+        self::assertSame(FormAdmin::SETTINGS_VIEW, $tab->at('parent'));
+        self::assertSame('/'.FormAdmin::INTEGRATIONS_PATH, $tab->at('path'));
+        self::assertSame('eekes_form_builder.integrations', $tab->at('options.tabTitle'));
+        self::assertStringContainsString(FormAdmin::INTEGRATIONS_SECURITY_CONTEXT, $raw);
     }
 
     private function crm(): FakeCrmIntegration

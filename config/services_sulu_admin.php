@@ -18,6 +18,7 @@ use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\IntegrationRunCo
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\NotificationController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\NotificationDeliveryController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SpamController;
+use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SpamRuleController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SubmissionController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Metadata\NotificationTemplateFormMetadataVisitor;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Metadata\PlaceholderTextFormMetadataVisitor;
@@ -91,5 +92,7 @@ return static function (ContainerConfigurator $container): void {
     $controller(SubmissionController::class)
         ->arg('$securityChecker', service('sulu_security.security_checker'));
     $controller(SpamController::class);
+    $controller(SpamRuleController::class)
+        ->arg('$translator', service('translator'));
     $controller(NotificationDeliveryController::class);
 };

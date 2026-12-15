@@ -175,7 +175,13 @@ final class FormBuilderFlowType extends AbstractFlowType
             return;
         }
 
-        $request = new SpamCheckRequest($definition, $form->get($current), $this->requestStack?->getCurrentRequest());
+        $data = $form->getData();
+        $request = new SpamCheckRequest(
+            $definition,
+            $form->get($current),
+            $this->requestStack?->getCurrentRequest(),
+            FlowData::values(\is_array($data) ? $data : []),
+        );
 
         $outcomes = [];
         $verdict = null;

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Eekes\Sulu\FormBuilderBundle\Application\Integration;
 
 /**
- * One thing an integration needs, checked: "Client ID - set TEAMLEADER_CLIENT_ID". Settings →
- * Form builder integrations shows them as a checklist, so whoever sets up the site sees exactly what is
+ * One thing an integration needs, checked: "Client ID - set TEAMLEADER_CLIENT_ID". Form builder →
+ * Settings → Integrations shows them as a checklist, so whoever sets up the site sees exactly what is
  * missing instead of a general "not configured".
  *
  * The label and the hint are translation keys in the "admin" domain, or literal text; both get

@@ -1,0 +1,145 @@
+<?xml version="1.0" ?>
+<!--
+    One spam rule, edited in a modal of Settings → Form builder spam rules. Every type has its own
+    input; SpamRuleController stores the one of the chosen type as the value of the rule.
+-->
+<form xmlns="http://schemas.sulu.io/template/template"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://schemas.sulu.io/template/template http://schemas.sulu.io/template/form-1.0.xsd"
+>
+    <key>eekes_form_spam_rule_details</key>
+
+    <properties>
+        <property name="type" type="single_select" colspan="12">
+            <meta>
+                <title>eekes_form_builder.spam_rule_type</title>
+            </meta>
+            <params>
+                <param name="default_value" value="keyword"/>
+                <param name="values" type="collection">
+                    <param name="keyword">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_type.keyword</title>
+                        </meta>
+                    </param>
+                    <param name="email">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_type.email</title>
+                        </meta>
+                    </param>
+                    <param name="script">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_type.script</title>
+                        </meta>
+                    </param>
+                    <param name="links">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_type.links</title>
+                        </meta>
+                    </param>
+                </param>
+            </params>
+        </property>
+
+        <property name="keyword" type="text_line" colspan="12" visibleCondition="type == 'keyword'">
+            <meta>
+                <title>eekes_form_builder.spam_rule_keyword</title>
+                <info_text>eekes_form_builder.spam_rule_keyword_info</info_text>
+            </meta>
+        </property>
+
+        <property name="email" type="text_line" colspan="12" visibleCondition="type == 'email'">
+            <meta>
+                <title>eekes_form_builder.spam_rule_email</title>
+                <info_text>eekes_form_builder.spam_rule_email_info</info_text>
+            </meta>
+        </property>
+
+        <property name="script" type="single_select" colspan="12" visibleCondition="type == 'script'">
+            <meta>
+                <title>eekes_form_builder.spam_rule_script</title>
+                <info_text>eekes_form_builder.spam_rule_script_info</info_text>
+            </meta>
+            <params>
+                <param name="values" type="collection">
+                    <param name="Arabic">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.arabic</title>
+                        </meta>
+                    </param>
+                    <param name="Armenian">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.armenian</title>
+                        </meta>
+                    </param>
+                    <param name="Bengali">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.bengali</title>
+                        </meta>
+                    </param>
+                    <param name="Cyrillic">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.cyrillic</title>
+                        </meta>
+                    </param>
+                    <param name="Devanagari">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.devanagari</title>
+                        </meta>
+                    </param>
+                    <param name="Georgian">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.georgian</title>
+                        </meta>
+                    </param>
+                    <param name="Greek">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.greek</title>
+                        </meta>
+                    </param>
+                    <param name="Han">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.han</title>
+                        </meta>
+                    </param>
+                    <param name="Hangul">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.hangul</title>
+                        </meta>
+                    </param>
+                    <param name="Hebrew">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.hebrew</title>
+                        </meta>
+                    </param>
+                    <param name="Hiragana">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.hiragana</title>
+                        </meta>
+                    </param>
+                    <param name="Katakana">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.katakana</title>
+                        </meta>
+                    </param>
+                    <param name="Thai">
+                        <meta>
+                            <title>eekes_form_builder.spam_rule_script.thai</title>
+                        </meta>
+                    </param>
+                </param>
+            </params>
+        </property>
+
+        <property name="links" type="number" colspan="12" visibleCondition="type == 'links'">
+            <meta>
+                <title>eekes_form_builder.spam_rule_links</title>
+                <info_text>eekes_form_builder.spam_rule_links_info</info_text>
+            </meta>
+            <params>
+                <param name="min" value="0"/>
+                <param name="max" value="100"/>
+            </params>
+        </property>
+    </properties>
+</form>

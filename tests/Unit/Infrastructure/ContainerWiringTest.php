@@ -13,6 +13,7 @@ use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\IntegrationConne
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\NotificationController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\NotificationDeliveryController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SpamController;
+use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SpamRuleController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Controller\SubmissionController;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Symfony\DependencyInjection\EekesSuluFormBuilderExtension;
 use Eekes\Sulu\FormBuilderBundle\Infrastructure\Twig\FormComponent;
@@ -83,6 +84,7 @@ final class ContainerWiringTest extends TestCase
         yield 'notifications' => [NotificationController::class];
         yield 'submissions' => [SubmissionController::class];
         yield 'spam' => [SpamController::class];
+        yield 'spam rules' => [SpamRuleController::class];
         yield 'notification deliveries' => [NotificationDeliveryController::class];
         yield 'integration connections' => [IntegrationConnectionController::class];
     }

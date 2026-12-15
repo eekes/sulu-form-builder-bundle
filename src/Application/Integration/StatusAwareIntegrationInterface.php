@@ -6,7 +6,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Application\Integration;
 
 /**
  * An integration that can tell whether it is ready to run: configured, connected, reachable.
- * Settings → Form builder integrations shows the status with the steps that are still needed, and the
+ * Form builder → Settings → Integrations shows the status with the steps that are still needed, and the
  * flow modal warns an editor who picks an integration that is not ready.
  *
  * An integration without this interface is always considered ready.
