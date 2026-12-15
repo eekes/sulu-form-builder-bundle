@@ -140,6 +140,21 @@ $link: #52b6ca;
     color: $textMuted;
 }
 
+.verdict-passed {
+    background: #e3f4e8;
+    color: #1e7b3a;
+}
+
+.verdict-spam {
+    background: #fdecec;
+    color: #b42318;
+}
+
+.verdict-retry {
+    background: #fff4e0;
+    color: #8a5a00;
+}
+
 .attempts {
     margin: 0;
     padding: 0;

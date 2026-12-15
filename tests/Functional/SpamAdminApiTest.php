@@ -10,6 +10,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Event\SubmissionUnmarkedAsSpamEvent
 use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\SpamCheckOutcome;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\StoredFile;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\SubmittedValue;
 use Eekes\Sulu\FormBuilderBundle\Tests\Double\Json;
@@ -87,6 +88,13 @@ final class SpamAdminApiTest extends FunctionalTestCase
         self::assertTrue($detail->at('releasable'));
         self::assertSame('The hidden honeypot field was filled in.', $detail->at('spamReason'));
         self::assertSame('Mozilla/5.0 (bot)', $detail->at('userAgent'));
+        self::assertSame(['Honeypot', 'Fake captcha'], $detail->column('spamChecks', 'title'));
+        self::assertSame(['spam', 'passed'], $detail->column('spamChecks', 'verdict'));
+        self::assertSame(['The hidden honeypot field was filled in.', 'The captcha said it is a person.'], $detail->column('spamChecks', 'message'));
+        self::assertSame([null, 0.9], $detail->column('spamChecks', 'score'));
+
+        $person = $this->request('GET', '/admin/api/form-submissions/'.self::submissions()[0]->id.'?locale=en');
+        self::assertSame(['passed', 'passed'], $person->column('spamChecks', 'verdict'), 'A real submission shows what the checks said too.');
 
         $columns = $this->request('GET', '/admin/metadata/list/'.Submission::SPAM_LIST_KEY.'?formId='.$form->id.'&locale=en');
         self::assertSame('always', $columns->at('ipAddress.visibility'));
@@ -220,6 +228,11 @@ final class SpamAdminApiTest extends FunctionalTestCase
         }
 
         $submission = new Submission(self::entityManager()->getReference(Form::class, $form->id) ?? $form, 'en', $values);
+
+        $submission->setSpamCheckOutcomes([
+            new SpamCheckOutcome('honeypot', $spam ? SpamCheckOutcome::SPAM : SpamCheckOutcome::PASSED, $spam ? 'The hidden honeypot field was filled in.' : ''),
+            new SpamCheckOutcome('fake_captcha', SpamCheckOutcome::PASSED, 'The captcha said it is a person.', 0.9),
+        ]);
 
         if ($spam) {
             $submission->markAsSpam('honeypot', 'The hidden honeypot field was filled in.');

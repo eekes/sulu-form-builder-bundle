@@ -71,6 +71,7 @@ final readonly class SubmissionProcessor
         $submission->url = $context->url;
         $submission->webspaceKey = $context->webspaceKey;
         $submission->setContext($context->embed->values ?? []);
+        $submission->setSpamCheckOutcomes($this->spamVerdicts?->takeOutcomes($definition->key) ?? []);
 
         $validated = new SubmissionValidatedEvent($definition, $submission, $context);
         $verdict = $this->spamVerdicts?->take($definition->key);

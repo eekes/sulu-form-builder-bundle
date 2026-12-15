@@ -36,6 +36,7 @@ final class FakeCaptchaCheck implements SpamCheckInterface
         return match ($request->value(self::FIELD)) {
             'bot' => SpamCheckResult::spam('The captcha said it is a bot.', 0.1),
             'expired' => SpamCheckResult::retry('The check expired. Please send the form again.'),
+            'human' => SpamCheckResult::passed('The captcha said it is a person.', 0.9),
             default => SpamCheckResult::passed(),
         };
     }

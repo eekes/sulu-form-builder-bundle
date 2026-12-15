@@ -20,7 +20,8 @@ final readonly class SpamCheckResult
     private const string RETRY = 'retry';
 
     /**
-     * @param string $message why it is spam (for the log), or what the visitor is told on a retry
+     * @param string $message why it is spam, what the check saw when it passed the submission (both
+     *                        for editors), or what the visitor is told on a retry
      */
     private function __construct(
         public string $verdict,
@@ -29,9 +30,14 @@ final readonly class SpamCheckResult
     ) {
     }
 
-    public static function passed(): self
+    /**
+     * @param string $note what the check saw, shown to editors with the submission: e.g. the score,
+     *                     or that the service was unreachable and the submission let through
+     * @param null|float $score what a scoring service gave the submission, when it gave one
+     */
+    public static function passed(string $note = '', ?float $score = null): self
     {
-        return new self(self::PASSED);
+        return new self(self::PASSED, $note, $score);
     }
 
     /**

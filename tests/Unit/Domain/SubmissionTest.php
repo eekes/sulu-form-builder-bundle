@@ -6,6 +6,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Tests\Unit\Domain;
 
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\SpamCheckOutcome;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\StoredFile;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\SubmittedValue;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -14,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Submission::class)]
 #[CoversClass(SubmittedValue::class)]
 #[CoversClass(StoredFile::class)]
+#[CoversClass(SpamCheckOutcome::class)]
 final class SubmissionTest extends TestCase
 {
     public function testAnswersAreReadByKey(): void
@@ -114,6 +116,42 @@ final class SubmissionTest extends TestCase
 
         $submission->release();
         self::assertSame('honeypot', $submission->spamCheck(), 'Released, why it was caught stays readable.');
+    }
+
+    public function testWhatEverySpamCheckSaidIsKept(): void
+    {
+        $submission = $this->submission();
+        self::assertSame([], $submission->spamCheckOutcomes(), 'Nothing ran yet.');
+
+        $submission->setSpamCheckOutcomes([
+            new SpamCheckOutcome('honeypot', SpamCheckOutcome::PASSED),
+            new SpamCheckOutcome('recaptcha', SpamCheckOutcome::SPAM, 'Scored 0.1.', 0.1),
+        ]);
+        $submission->markAsSpam('recaptcha', 'Scored 0.1.', 0.1);
+        $submission->release();
+
+        $outcomes = $submission->spamCheckOutcomes();
+        self::assertCount(2, $outcomes, 'Released, what every check said stays readable.');
+        self::assertSame('honeypot', $outcomes[0]->check);
+        self::assertTrue($outcomes[0]->isPassed());
+        self::assertSame('', $outcomes[0]->message);
+        self::assertNull($outcomes[0]->score);
+        self::assertTrue($outcomes[1]->isSpam());
+        self::assertSame('Scored 0.1.', $outcomes[1]->message);
+        self::assertSame(0.1, $outcomes[1]->score);
+    }
+
+    public function testAStoredSpamCheckOutcomeIsReadLeniently(): void
+    {
+        self::assertNull(SpamCheckOutcome::fromArray('honeypot'));
+        self::assertNull(SpamCheckOutcome::fromArray(['verdict' => 'passed']), 'Without a check it says nothing.');
+        self::assertNull(SpamCheckOutcome::fromArray(['check' => 'honeypot', 'verdict' => 'maybe']));
+
+        $outcome = SpamCheckOutcome::fromArray(['check' => 'recaptcha', 'verdict' => 'passed', 'message' => 42, 'score' => 1]);
+        self::assertNotNull($outcome);
+        self::assertSame('', $outcome->message);
+        self::assertSame(1.0, $outcome->score, 'JSON keeps 1.0 as 1.');
+        self::assertSame(['check' => 'recaptcha', 'verdict' => 'passed', 'message' => '', 'score' => 1.0], $outcome->toArray());
     }
 
     private function submission(): Submission

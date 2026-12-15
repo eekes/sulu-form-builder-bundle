@@ -7,6 +7,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Domain\Entity;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\SpamCheckOutcome;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\StoredFile;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\SubmittedValue;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
@@ -116,6 +117,14 @@ class Submission
 
     #[ORM\Column(nullable: true)]
     private ?float $spamScore = null;
+
+    /**
+     * What every spam check of the form said, caught or not: see SpamCheckOutcome.
+     *
+     * @var null|list<array<string, mixed>>
+     */
+    #[ORM\Column(name: 'spam_check_outcomes', type: Types::JSON, nullable: true)]
+    private ?array $spamCheckOutcomes = null;
 
     /**
      * Only kept for blocked submissions, to recognise a bot across submissions.
@@ -351,6 +360,35 @@ class Submission
     public function spamScore(): ?float
     {
         return $this->spamScore;
+    }
+
+    /**
+     * What every spam check of the form said about it, in the order they ran. Empty when the form
+     * uses no checks, or for a submission stored before outcomes were kept.
+     *
+     * @return list<SpamCheckOutcome>
+     */
+    public function spamCheckOutcomes(): array
+    {
+        $outcomes = [];
+
+        foreach ($this->spamCheckOutcomes ?? [] as $data) {
+            $outcome = SpamCheckOutcome::fromArray($data);
+
+            if ($outcome !== null) {
+                $outcomes[] = $outcome;
+            }
+        }
+
+        return $outcomes;
+    }
+
+    /**
+     * @param list<SpamCheckOutcome> $outcomes
+     */
+    public function setSpamCheckOutcomes(array $outcomes): void
+    {
+        $this->spamCheckOutcomes = $outcomes === [] ? null : array_map(static fn (SpamCheckOutcome $outcome): array => $outcome->toArray(), $outcomes);
     }
 
     /**

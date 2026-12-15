@@ -1,5 +1,6 @@
 // @flow
 import React from 'react';
+import classNames from 'classnames';
 import {action, observable} from 'mobx';
 import {observer} from 'mobx-react';
 import {Icon, Loader, Overlay} from 'sulu-admin-bundle/components';
@@ -8,6 +9,12 @@ import {translate} from 'sulu-admin-bundle/utils';
 import DeliveryList from './DeliveryList';
 import RunList from './RunList';
 import styles from './submission.scss';
+
+const VERDICT_CLASSES = {
+    passed: styles.verdictPassed,
+    retry: styles.verdictRetry,
+    spam: styles.verdictSpam,
+};
 
 type Props = {|
     id: number | string,
@@ -212,6 +219,30 @@ class SubmissionOverlay extends React.Component<Props> {
                                             ))}
                                         </tbody>
                                     </table>
+                                </section>
+                            }
+
+                            {Array.isArray(submission.spamChecks) && submission.spamChecks.length > 0 &&
+                                <section className={styles.runSection}>
+                                    <h3>{translate('eekes_form_builder.spam_checks')}</h3>
+                                    <ul className={styles.runs}>
+                                        {submission.spamChecks.map((outcome) => (
+                                            <li className={styles.run} key={outcome.check}>
+                                                <div className={styles.runHeader}>
+                                                    <span className={classNames(styles.status, VERDICT_CLASSES[outcome.verdict])}>
+                                                        {translate('eekes_form_builder.spam_check_verdict.' + outcome.verdict)}
+                                                    </span>
+                                                    <span className={styles.runTitle}>{outcome.title}</span>
+                                                    {outcome.score !== null && outcome.score !== undefined &&
+                                                        <span className={styles.runMeta}>
+                                                            {translate('eekes_form_builder.spam_score')}: {outcome.score}
+                                                        </span>
+                                                    }
+                                                </div>
+                                                {outcome.message && <p className={styles.runMessage}>{outcome.message}</p>}
+                                            </li>
+                                        ))}
+                                    </ul>
                                 </section>
                             }
 

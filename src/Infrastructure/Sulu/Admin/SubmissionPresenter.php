@@ -6,6 +6,7 @@ namespace Eekes\Sulu\FormBuilderBundle\Infrastructure\Sulu\Admin;
 
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamCheckRegistry;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Submission;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\SpamCheckOutcome;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\StoredFile;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\SubmittedValue;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -146,6 +147,13 @@ final readonly class SubmissionPresenter
                 'key' => $key,
                 'value' => self::contextText($value),
             ], array_keys($context), $context),
+            'spamChecks' => array_map(fn (SpamCheckOutcome $outcome): array => [
+                'check' => $outcome->check,
+                'title' => $this->checkTitle($outcome->check, $locale),
+                'verdict' => $outcome->verdict,
+                'message' => $outcome->message,
+                'score' => $outcome->score,
+            ], $submission->spamCheckOutcomes()),
         ];
 
         if ($submission->isSpam()) {

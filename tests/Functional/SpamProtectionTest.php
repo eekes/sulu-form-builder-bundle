@@ -14,6 +14,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Submission\SubmissionProcessor;
 use Eekes\Sulu\FormBuilderBundle\Application\Submission\ValueCollector;
 use Eekes\Sulu\FormBuilderBundle\Application\Upload\UploadStorageInterface;
 use Eekes\Sulu\FormBuilderBundle\Domain\Entity\Form;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\SpamCheckOutcome;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\FormRepository;
 use Eekes\Sulu\FormBuilderBundle\Domain\Repository\SubmissionRepository;
 use Eekes\Sulu\FormBuilderBundle\Tests\Application\Integration\FakeCrmIntegration;
@@ -156,6 +157,7 @@ final class SpamProtectionTest extends WebsiteTestCase
         $this->submit($form, 'step1', ['name' => 'Jane', 'email' => 'jane@example.com', FakeCaptchaCheck::FIELD => 'fresh']);
         self::assertCount(1, self::submissions(), 'Sending again works.');
         self::assertFalse(self::submissions()[0]->isSpam());
+        self::assertSame(['passed'], array_map(static fn (SpamCheckOutcome $outcome): string => $outcome->verdict, self::submissions()[0]->spamCheckOutcomes()), 'Only what the checks said about the submission that went through.');
     }
 
     public function testAnInvalidStepIsNotChecked(): void
@@ -165,6 +167,51 @@ final class SpamProtectionTest extends WebsiteTestCase
         $this->submit($form, 'step1', ['name' => '', FakeCaptchaCheck::FIELD => 'bot']);
 
         self::assertSame(0, $this->captcha()->checks, 'The visitor first fixes the step; the check runs once it is valid.');
+    }
+
+    public function testWhatEveryCheckSaidIsKeptWithARealSubmission(): void
+    {
+        $form = self::createContactForm(static fn (Form $form) => $form->setSpamChecks(['honeypot', 'fake_captcha']));
+
+        $this->submit($form, 'step1', ['name' => 'Jane', 'email' => 'jane@example.com', HoneypotSpamCheck::FIELD => '', FakeCaptchaCheck::FIELD => 'human']);
+
+        $submission = self::submissions()[0];
+        self::assertFalse($submission->isSpam());
+        self::assertSame([
+            ['check' => 'honeypot', 'verdict' => 'passed', 'message' => '', 'score' => null],
+            ['check' => 'fake_captcha', 'verdict' => 'passed', 'message' => 'The captcha said it is a person.', 'score' => 0.9],
+        ], array_map(static fn (SpamCheckOutcome $outcome): array => $outcome->toArray(), $submission->spamCheckOutcomes()));
+        self::assertCount(2, self::recorder()->recorded(SubmissionValidatedEvent::class)[0]->submission->spamCheckOutcomes(), 'Listeners see them too.');
+    }
+
+    public function testEveryCheckRunsEvenWhenAnEarlierOneCaughtTheSubmission(): void
+    {
+        $form = self::createContactForm(static fn (Form $form) => $form->setSpamChecks(['honeypot', 'fake_captcha']));
+
+        $this->submit($form, 'step1', ['name' => 'Bot', 'email' => 'bot@example.com', HoneypotSpamCheck::FIELD => 'https://spam.example.com', FakeCaptchaCheck::FIELD => 'human']);
+
+        self::assertSame(1, $this->captcha()->checks);
+
+        $submission = self::submissions()[0];
+        self::assertTrue($submission->isSpam());
+        self::assertSame(HoneypotSpamCheck::KEY, $submission->spamCheck(), 'The first check that caught it decides.');
+        self::assertSame(['spam', 'passed'], array_map(static fn (SpamCheckOutcome $outcome): string => $outcome->verdict, $submission->spamCheckOutcomes()));
+    }
+
+    public function testSpamIsBlockedEvenWhenAnotherCheckCouldNotDecide(): void
+    {
+        $form = self::createContactForm(static fn (Form $form) => $form->setSpamChecks(['fake_captcha', 'honeypot']));
+
+        $response = $this->submit($form, 'step1', ['name' => 'Bot', 'email' => 'bot@example.com', HoneypotSpamCheck::FIELD => 'x', FakeCaptchaCheck::FIELD => 'expired']);
+
+        self::assertInstanceOf(RedirectResponse::class, $response, 'A bot is not asked to send it again.');
+        $submission = self::submissions()[0];
+        self::assertTrue($submission->isSpam());
+        self::assertSame(HoneypotSpamCheck::KEY, $submission->spamCheck());
+        self::assertSame(
+            [['fake_captcha', 'retry', 'The check expired. Please send the form again.'], ['honeypot', 'spam', 'The hidden honeypot field was filled in.']],
+            array_map(static fn (SpamCheckOutcome $outcome): array => [$outcome->check, $outcome->verdict, $outcome->message], $submission->spamCheckOutcomes()),
+        );
     }
 
     public function testWhatIsKeptOfABlockedSubmissionIsConfigurable(): void

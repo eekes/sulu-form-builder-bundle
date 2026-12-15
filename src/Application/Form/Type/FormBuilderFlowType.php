@@ -13,6 +13,7 @@ use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamVerdict;
 use Eekes\Sulu\FormBuilderBundle\Application\Spam\SpamVerdicts;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\EmbedContext;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\FormDefinition;
+use Eekes\Sulu\FormBuilderBundle\Domain\Model\SpamCheckOutcome;
 use Eekes\Sulu\FormBuilderBundle\Domain\Model\StepDefinition;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
@@ -150,10 +151,14 @@ final class FormBuilderFlowType extends AbstractFlowType
     }
 
     /**
-     * Runs the spam checks of the form once the visitor finishes it. A check that cannot decide
-     * puts an error on the step, so the flow does not finish and the visitor can send again; a
-     * check that catches spam leaves the flow alone - the visitor sees the usual success - and
-     * hands its verdict to SubmissionProcessor.
+     * Runs the spam checks of the form once the visitor finishes it: every one of them, so what
+     * each said is kept with the submission (SpamCheckOutcome), also when an earlier check caught
+     * it already.
+     *
+     * The first check that catches spam decides: the flow is left alone - the visitor sees the
+     * usual success - and its verdict goes to SubmissionProcessor. Otherwise a check that cannot
+     * decide puts an error on the step, so the flow does not finish and the visitor can send again;
+     * a bot that another check caught is never asked to.
      *
      * @param FormInterface<mixed> $form
      */
@@ -172,25 +177,40 @@ final class FormBuilderFlowType extends AbstractFlowType
 
         $request = new SpamCheckRequest($definition, $form->get($current), $this->requestStack?->getCurrentRequest());
 
+        $outcomes = [];
+        $verdict = null;
+        $retry = null;
+
         foreach ($definition->spamChecks as $key) {
             if (!$this->spamCheckRegistry->has($key)) {
                 continue;
             }
 
             $result = $this->spamCheckRegistry->get($key)->check($request);
-
-            if ($result->isRetry()) {
-                $form->get($current)->addError(new FormError($result->message));
-
-                return;
-            }
+            $outcomes[] = new SpamCheckOutcome($key, match (true) {
+                $result->isSpam() => SpamCheckOutcome::SPAM,
+                $result->isRetry() => SpamCheckOutcome::RETRY,
+                default => SpamCheckOutcome::PASSED,
+            }, $result->message, $result->score);
 
             if ($result->isSpam()) {
-                $this->spamVerdicts->set($definition->key, new SpamVerdict($key, $result->message, $result->score));
-
-                return;
+                $verdict ??= new SpamVerdict($key, $result->message, $result->score);
+            } elseif ($result->isRetry()) {
+                $retry ??= $result->message;
             }
         }
+
+        if ($verdict === null && $retry !== null) {
+            $form->get($current)->addError(new FormError($retry));
+
+            return;
+        }
+
+        if ($verdict !== null) {
+            $this->spamVerdicts->set($definition->key, $verdict);
+        }
+
+        $this->spamVerdicts->setOutcomes($definition->key, $outcomes);
     }
 
     /**
