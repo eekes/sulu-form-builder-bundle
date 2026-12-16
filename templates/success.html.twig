@@ -4,21 +4,27 @@
     file (UnlockedFile or null: the file the embed unlocks, only for the visitor who sent the form),
     submitted_event (what the script fires once per submission: form, event, context, download, plausible, gtm; null otherwise),
     include_script, script_version.
+
+    data-eekes-submitted sits on an inner element, not on the wrapper: Turbo swaps only the children of
+    a <turbo-frame>, so an attribute on the frame itself never reaches the page and the event would
+    never fire. The download link stays inside that element, where the script looks for it.
 #}
 {% set wrapper = turbo_frame|default(false) ? 'turbo-frame' : 'div' %}
-<{{ wrapper }} class="eekes-form-wrapper" id="{{ anchor|default('eekes_form_' ~ definition.key) }}" data-eekes-form="{{ definition.key }}"{% if submitted_event|default(null) %} data-eekes-submitted="{{ submitted_event|json_encode }}"{% endif %}>
-    <div class="eekes-form-success alert alert-success" role="status">
-        {% if definition.successMessage %}
-            {{ definition.successMessage|raw }}
-        {% else %}
-            <p class="mb-0">{{ 'eekes_form_builder.success'|trans({}, 'eekes_form_builder') }}</p>
+<{{ wrapper }} class="eekes-form-wrapper" id="{{ anchor|default('eekes_form_' ~ definition.key) }}" data-eekes-form="{{ definition.key }}">
+    <div class="eekes-form-submitted"{% if submitted_event|default(null) %} data-eekes-submitted="{{ submitted_event|json_encode }}"{% endif %}>
+        <div class="eekes-form-success alert alert-success" role="status">
+            {% if definition.successMessage %}
+                {{ definition.successMessage|raw }}
+            {% else %}
+                <p class="mb-0">{{ 'eekes_form_builder.success'|trans({}, 'eekes_form_builder') }}</p>
+            {% endif %}
+        </div>
+        {% if file|default(null) %}
+            <p class="eekes-form-download">
+                <a class="btn btn-primary" href="{{ file.url }}" download data-eekes-download>{{ 'eekes_form_builder.download'|trans({'%name%': file.name}, 'eekes_form_builder') }}</a>
+            </p>
         {% endif %}
     </div>
-    {% if file|default(null) %}
-        <p class="eekes-form-download">
-            <a class="btn btn-primary" href="{{ file.url }}" download data-eekes-download>{{ 'eekes_form_builder.download'|trans({'%name%': file.name}, 'eekes_form_builder') }}</a>
-        </p>
-    {% endif %}
 </{{ wrapper }}>
 
 {% if submitted_event|default(null) and include_script|default(false) %}

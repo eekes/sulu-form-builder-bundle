@@ -281,6 +281,22 @@ final class EmbedContextTest extends WebsiteTestCase
         self::assertSame('download: PN/TS checklist', self::service(FakeCrmIntegration::class)->requests[0]->values['source']);
     }
 
+    public function testTheEventOfASuccessMessageInATurboFrameIsInsideTheFrame(): void
+    {
+        $form = self::createContactForm();
+        $options = ['context' => self::CONTEXT, 'unlock' => 12, 'turbo_frame' => true];
+        $token = self::contextToken($this->render($form, 'https://example.com/contact', $options));
+        $response = $this->submit($form, 'step1', ['name' => 'Jane', 'email' => 'jane@example.com'], context: $token);
+        self::assertInstanceOf(RedirectResponse::class, $response);
+
+        $html = $this->render($form, $response->getTargetUrl(), $options);
+
+        self::assertSame(1, preg_match('/<turbo-frame[^>]*>/', $html, $frame));
+        self::assertStringNotContainsString('data-eekes-submitted', $frame[0], 'Turbo swaps only the children of a frame, so an attribute on the frame never reaches the page.');
+        self::assertSame('contact', self::submittedEvent($html)['form']);
+        self::assertSame(1, preg_match('/data-eekes-submitted="[^"]+">.*data-eekes-download.*<\/turbo-frame>/s', $html), 'The download link sits inside the element with the event, where the script looks for it.');
+    }
+
     /**
      * The detail of the event the success message fires: form, event, context, download, plausible, gtm.
      *
